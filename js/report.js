@@ -18,9 +18,7 @@
     prices: {},                // {hrs:[v,f,fp]}
     quick: ['06:00', '07:00', '07:30', '08:00', '09:00', '10:00', '10:30', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'],
   };
-  const DEF_BASE = { con: 0, ra: 0, bf: [0, 0, 0], bs: [0, 0], sold: 0, bgCon: '', bgSold: '' };
   let REF = JSON.parse(JSON.stringify(DEF_REF));
-  let BASE = JSON.parse(JSON.stringify(DEF_BASE));
   let db = null;
 
   const fresh = () => ({ today: { pt: [], cls: [], bf: [0, 0, 0], bs: [0, 0], sold: [], other: [] }, tmr: { pt: [], cls: [], other: [] }, pre: false });
@@ -34,20 +32,23 @@
   async function loadRef() {
     if (db) {
       try {
-        const [a, b] = await Promise.all([db.doc('office/clients').get(), db.doc('office/base').get()]);
+        const a = await db.doc('office/clients').get();
         if (a.exists) REF = Object.assign(JSON.parse(JSON.stringify(DEF_REF)), a.data());
-        if (b.exists) BASE = Object.assign(JSON.parse(JSON.stringify(DEF_BASE)), b.data());
         return;
       } catch (e) { /* fall back to local */ }
     }
     REF = Object.assign(JSON.parse(JSON.stringify(DEF_REF)), lsGet('po_clients', {}));
-    BASE = Object.assign(JSON.parse(JSON.stringify(DEF_BASE)), lsGet('po_base', {}));
   }
   const saveRef = () => db ? db.doc('office/clients').set(JSON.parse(JSON.stringify(REF))).catch(() => {}) : lsSet('po_clients', REF);
-  const saveBase = () => db ? db.doc('office/base').set(JSON.parse(JSON.stringify(BASE))).catch(() => {}) : lsSet('po_base', BASE);
 
   const dkey = () => 'po_report_' + date;
-  const load = () => { S = Object.assign(fresh(), lsGet(dkey(), {})); };
+  const load = () => {
+    const local = lsGet(dkey(), null);
+    if (local) { S = Object.assign(fresh(), local); return; }
+    S = fresh();
+    const sent = Progress.report(date);           // already sent from another device
+    if (sent) { S.today = Object.assign(S.today, JSON.parse(JSON.stringify(sent))); delete S.today.tmr; if (sent.tmr) S.tmr = Object.assign(S.tmr, sent.tmr); S.pre = true; }
+  };
   const save = () => lsSet(dkey(), S);
 
   // ---------- helpers ----------
@@ -99,15 +100,15 @@
   }
   function mtd() {
     const n = nums(), A = S.today;
-    return { con: BASE.con + n.con, ra: BASE.ra + n.ra, bf: BASE.bf.map((v, i) => v + A.bf[i]), bs: BASE.bs.map((v, i) => v + A.bs[i]), sold: BASE.sold + n.sold };
+    return Progress.totals(date.slice(0, 7), { date, today: A });
   }
   function buildFluke() {
-    const n = nums(), A = S.today, m = mtd();
+    const n = nums(), A = S.today, m = mtd(), b = Progress.bg(date.slice(0, 7));
     return [ddmmyyyy(), '', 'Fluke', '',
-      'Con BG : ' + BASE.bgCon, 'Con today : ' + n.con, 'BF : ' + A.bf.join('/'), 'BS : ' + A.bs.join('/'), 'RA : ' + (n.ra || ''), '',
+      'Con BG : ' + b.bgCon, 'Con today : ' + n.con, 'BF : ' + A.bf.join('/'), 'BS : ' + A.bs.join('/'), 'RA : ' + (n.ra || ''), '',
       'MTD Con : ' + m.con, 'BF : ' + m.bf.join('/'), 'BS : ' + m.bs.join('/'), 'RA : ' + m.ra, '',
       '————————————————', '',
-      'Sold BG : ' + BASE.bgSold, 'Sold today : ' + (n.sold ? fmt(n.sold) : ''), 'MTD : ' + fmt(m.sold), '',
+      'Sold BG : ' + b.bgSold, 'Sold today : ' + (n.sold ? fmt(n.sold) : ''), 'MTD : ' + fmt(m.sold), '',
       'Booking tomorrow : ' + n.bk].join('\n');
   }
 
@@ -264,7 +265,7 @@
 
   function view() {
     const head = '<div class="card"><div class="body"><div class="two"><input class="in" type="date" id="r-date" value="' + date + '"><button class="btn" data-r="prefill">📅 ดึงจากปฏิทิน</button></div>' +
-      '<div class="seg" style="margin-top:8px">' + [['today', 'วันนี้'], ['tmr', 'พรุ่งนี้'], ['send', '📨 ส่ง'], ['clients', '👥 ลูกค้า']].map(([k, l]) => '<button data-r="tab" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div></div>';
+      '<div class="seg" style="margin-top:8px">' + [['today', 'วันนี้'], ['tmr', 'พรุ่งนี้'], ['send', '📨 ส่ง'], ['goal', '📈 เป้า'], ['clients', '👥 ลูกค้า']].map(([k, l]) => '<button data-r="tab" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div></div>';
     let body = '';
     if (tab === 'today') {
       const soldTotal = S.today.sold.reduce((a, s) => a + (s.final || 0), 0);
@@ -273,22 +274,36 @@
         card('💰 ยอดขายวันนี้' + (soldTotal ? ' · ' + fmt(soldTotal) + ' บาท' : ''), S.today.sold.map((s, i) => '<div class="row"><div class="x">' + esc(s.name) + ' · ' + esc(s.tier) + ' ' + s.hrs + ' ครั้ง</div><b>' + fmt(s.final) + '</b><button class="ic" data-r="sale" data-v="' + i + '">✏️</button></div>').join('') +
           '<div class="chips" style="margin-top:6px"><button class="chip add" data-r="sale" data-v="-1">+ เพิ่มยอดขาย</button></div>') +
         card('📌 กิจกรรมอื่นวันนี้', otherChips('today'));
+    } else if (tab === 'goal') {
+      body = Progress.view({ date, today: S.today }, esc, alertsCard());
     } else if (tab === 'tmr') {
       body = card('🏋️ นัด PT พรุ่งนี้ (' + ddmmyy(1) + ')', personChips('tmr')) + card('🎵 คลาสพรุ่งนี้', classChips('tmr')) + card('📌 กิจกรรมอื่นพรุ่งนี้', otherChips('tmr'));
     } else {
       const A = S.today, M = S.tmr;
       const missing = [...A.pt, ...A.cls, ...A.other, ...M.pt, ...M.cls, ...M.other].filter(x => !x.time).length;
-      const bf = (id, label, v, txt) => '<div><label class="f">' + label + '</label><input class="in" data-base="' + id + '" ' + (txt ? '' : 'type="number" inputmode="numeric"') + ' value="' + esc(v) + '"></div>';
       body = (missing ? '<div class="card warn"><div class="body">⚠️ มี ' + missing + ' รายการที่ยังไม่ใส่เวลา</div></div>' : '') +
         card('📨 ส่งให้' + esc(api.nm('reporter')), '<button class="btn y" data-r="send" style="width:100%">📨 ส่งรายงาน + อัปเดตปฏิทิน/ชั่วโมง</button><div class="hint">บังเอิญจะบันทึกรายงาน แล้วแสดงรายการที่จะแก้ในปฏิทินและชั่วโมงลูกค้าให้กดยืนยันก่อน</div>') +
         card('1) ฟอร์ม Fluke', '<textarea class="in out" id="out1" readonly rows="14">' + esc(buildFluke()) + '</textarea><button class="btn" data-r="copy" data-v="out1" style="width:100%;margin-top:6px">📋 คัดลอกฟอร์ม Fluke</button>') +
         card('2) รายละเอียด', '<textarea class="in out" id="out2" readonly rows="10">' + esc(buildText()) + '</textarea><button class="btn" data-r="copy" data-v="out2" style="width:100%;margin-top:6px">📋 คัดลอกรายละเอียด</button>') +
-        card('📈 ยอดสะสมก่อนวันนี้ (MTD)', '<div class="two">' + bf('con', 'MTD Con', BASE.con) + bf('ra', 'MTD RA', BASE.ra) + '</div><div class="two">' + bf('bf0', 'BF1', BASE.bf[0]) + bf('bf1', 'BF2', BASE.bf[1]) + bf('bf2', 'BF3', BASE.bf[2]) + '</div>' +
-          '<div class="two">' + bf('bs0', 'BS1', BASE.bs[0]) + bf('bs1', 'BS2', BASE.bs[1]) + bf('sold', 'MTD Sold', BASE.sold) + '</div>' +
-          '<div class="two">' + bf('bgCon', 'Con BG', BASE.bgCon, 1) + bf('bgSold', 'Sold BG', BASE.bgSold, 1) + '</div>' +
-          '<div class="btns"><button class="btn" data-r="close">ปิดวัน → ฐานของวันถัดไป</button><button class="btn n" data-r="reset">ล้างวันนี้</button></div>');
+        card('📈 ยอดเดือนนี้ (รวมวันนี้)', (() => { const m = mtd(), tg = Progress.targets(date.slice(0, 7));
+          return '<div class="minis"><div><span>Con</span><b>' + m.con + (tg.ptcond ? '/' + tg.ptcond : '') + '</b></div><div><span>ขาย</span><b>' + fmt(m.sold) + '</b></div><div><span>RA</span><b>' + m.ra + '</b></div><div><span>คลาส</span><b>' + Progress.classTotal(m) + '</b></div></div>' +
+            '<div class="hint">นับเองจากรายงานรายวัน ไม่ต้องปิดวัน · ดูเป้าและรายได้ที่แท็บ 📈 เป้า</div>' +
+            '<div class="btns"><button class="btn n" data-r="reset">ล้างเช็กอินวันนี้</button></div>'; })());
     }
     return head + body;
+  }
+
+  function alerts() {
+    const soon = T.iso(T.addDays(new Date(), 7)), out = [];
+    REF.list.forEach(c => (c.pkgs || []).forEach(p => {
+      if (p.left != null && p.left <= 2) out.push({ name: c.name, text: esc(p.name) + ' เหลือ ' + p.left + ' ชม.' });
+      else if (p.expires && p.expires <= soon && (p.left == null || p.left > 0)) out.push({ name: c.name, text: esc(p.name) + (p.expires < T.iso(new Date()) ? ' หมดอายุแล้ว ' : ' หมดอายุ ') + T.nice(p.expires) });
+    }));
+    return out;
+  }
+  function alertsCard() {
+    const a = alerts(); if (!a.length) return '';
+    return '<div class="card warn"><h3><span>⚠️ ลูกค้าใกล้หมด</span></h3><div class="body">' + a.map(x => '<div>' + esc(x.name) + ': ' + x.text + '</div>').join('') + '</div></div>';
   }
 
   // ---------- clients (packages & hours) ----------
@@ -312,11 +327,12 @@
       let prev = null;
       if (db) {
         try { const s = await db.doc('reports/' + date).get(); prev = s.exists ? s.data() : null; } catch (e) { prev = null; }
-        await db.doc('reports/' + date).set({ date, fluke: buildFluke(), detail: buildText(), data: JSON.stringify({ today: S.today, tmr: S.tmr, base: BASE }),
+        await db.doc('reports/' + date).set({ date, fluke: buildFluke(), detail: buildText(), data: JSON.stringify({ today: S.today, tmr: S.tmr, mtd: mtd() }),
           sentAt: new Date().toISOString(), status: 'new', applied: prev && prev.applied ? prev.applied : null });
       } else {
         lsSet('po_sent_' + date, { fluke: buildFluke(), detail: buildText(), sentAt: new Date().toISOString() });
       }
+      Progress.putDay(date, Object.assign({ tmr: S.tmr }, S.today));
       // ---- plan the follow-up ----
       const already = prev && prev.applied;
       const deduct = [];
@@ -431,12 +447,24 @@
         break;
       }
       case 'send': sendFlow(); break;
-      case 'close': {
-        const r = await api.say('reporter', 'ปิดวัน ' + ddmmyy() + ' แล้วใช้ยอดสะสมนี้เป็นฐานของวันถัดไปนะครับ?', api.YES);
-        if (r !== 'yes') return;
-        const m = mtd(); Object.assign(BASE, { con: m.con, ra: m.ra, bf: m.bf, bs: m.bs, sold: m.sold }); await saveBase();
-        date = T.iso(T.addDays(T.fromIso(date), 1)); load(); tab = 'today'; api.refresh();
-        api.say('reporter', 'ปิดวันแล้วครับ ✅ ไปวันที่ ' + ddmmyy());
+      case 'pm': Progress.shiftMonth(Number(v)); api.refresh(); break;
+      case 'psave': await Progress.readMonthForm(); api.refresh(); api.say('reporter', 'บันทึกเป้าเดือนนี้แล้วครับ 🎯'); break;
+      case 'paysave': await Progress.readPayForm(); api.refresh(); api.say('reporter', 'บันทึกอัตรารายได้แล้วครับ 💵'); break;
+      case 'pimport': {
+        const raw = ($('#p-import') || {}).value || '';
+        if (!raw.trim()) return api.say('reporter', 'วางข้อมูลสำรองจาก Fluke Tracker ก่อนนะครับ');
+        let plan;
+        try { plan = Progress.planImport(raw, REF.list); } catch (e) { return api.say('reporter', 'อ่านข้อมูลไม่ได้ครับ 😢<br><small>' + esc(e.message) + '</small>'); }
+        const r = await api.say('reporter', 'เจอข้อมูลตามนี้ครับ:<div class="plan">' + plan.text.map(esc).join('<br>') + '</div>ยอดเดือนจะตั้งเป็น "ยอดยกมา" และชั่วโมงลูกค้าจะทับของเดิม นำเข้าไหมครับ?', api.YES);
+        if (r !== 'yes') return api.say('reporter', 'ยังไม่นำเข้าครับ');
+        await Progress.applyImport(plan);
+        plan.clients.forEach(pc => {
+          let c = client(pc.name); if (!c) { c = { name: pc.name, pkgs: [] }; REF.list.push(c); }
+          c.pkgs = c.pkgs || [];
+          pc.pkgs.forEach(p => { const hit = c.pkgs.find(x => x.name === p.name); if (hit) Object.assign(hit, p); else c.pkgs.push(p); });
+        });
+        if (plan.clients.length) await saveRef();
+        api.refresh(); api.say('reporter', 'นำเข้าเรียบร้อยครับ ✅ เลิกใช้ Fluke Tracker ได้แล้ว');
         break;
       }
       case 'reset': {
@@ -465,14 +493,6 @@
   function onInput(ev) {
     const t = ev.target;
     if (t.id === 'r-date') { date = t.value || T.iso(new Date()); load(); api.refresh(); autoPrefill(); return; }
-    const k = t.dataset && t.dataset.base; if (!k) return;
-    const num = () => Math.max(0, Number(t.value) || 0);
-    if (k === 'bgCon' || k === 'bgSold') BASE[k] = t.value;
-    else if (k.startsWith('bf')) BASE.bf[Number(k.slice(2))] = num();
-    else if (k.startsWith('bs')) BASE.bs[Number(k.slice(2))] = num();
-    else BASE[k] = num();
-    saveBase();
-    const o = document.getElementById('out1'); if (o) o.value = buildFluke();
   }
   async function autoPrefill() {
     if (S.pre || !GCal.connected()) return;
@@ -487,7 +507,8 @@
   }
 
   global.Report = {
-    async init(a, theDb) { api = a; db = theDb || null; await loadRef(); load(); },
+    async init(a, theDb) { api = a; db = theDb || null; await loadRef(); await Progress.init(db); load(); },
+    alerts,
     view, clientsView, onClick, onInput, autoPrefill, clientRows,
     open(t) { if (t) tab = t; },
     get hasClients() { return REF.list.length > 0; },

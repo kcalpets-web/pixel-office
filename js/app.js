@@ -285,6 +285,8 @@
     s += c.today.length ? 'วันนี้มี <b>' + c.today.length + '</b> รายการ' : 'วันนี้ว่าง ไม่มีนัดเลย';
     if (c.late.length) s += '<br>⚠️ เลยกำหนด <b>' + c.late.length + '</b> งาน';
     if (c.soonDue.length) s += '<br>⏰ เดดไลน์ใน 3 วัน <b>' + c.soonDue.length + '</b> งาน';
+    const ca = Report.alerts ? Report.alerts() : [];
+    if (ca.length) s += '<br>⚠️ ลูกค้าชั่วโมง/แพ็กเกจใกล้หมด <b>' + ca.length + '</b> คน (ดูที่ 📊 → 📈 เป้า)';
     const lb = Store.data.lastBackup;
     if (Store.data.events.length && (!lb || (Date.now() - new Date(lb)) > 7 * 864e5)) s += '<br>🗄️ ไม่ได้สำรองมา' + (lb ? 'เกิน 7 วันแล้ว' : 'เลย') + ' ให้' + nm('archivist') + 'เก็บแฟ้มไหม?';
     return say('notifier', s);
@@ -588,7 +590,6 @@
   });
   $('#view').addEventListener('click', ev => Report.onClick(ev));
   $('#view').addEventListener('change', ev => Report.onInput(ev));
-  $('#view').addEventListener('input', ev => { if (ev.target.dataset && ev.target.dataset.base) Report.onInput(ev); });
   $('#view').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'q') { ev.preventDefault(); $('[data-act="parse"]').click(); } });
 
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
