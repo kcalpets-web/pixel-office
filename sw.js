@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION on every release.
-const VERSION = 'po-v0.1.0';
+const VERSION = 'po-v0.1.1';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/iso.js', 'js/thai.js', 'js/store.js', 'js/gcal.js', 'js/app.js',

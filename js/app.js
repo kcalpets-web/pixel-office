@@ -278,8 +278,8 @@
   function summary() {
     const c = counts();
     const h = new Date().getHours();
-    const hi = h < 11 ? 'อรุณสวัสดิ์' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
-    let s = hi + 'จ้า ☀️ ';
+    const hi = h < 5 ? 'ดึกแล้วนะ พักผ่อนบ้าง' : h < 11 ? 'อรุณสวัสดิ์' : h < 17 ? 'สวัสดีตอนบ่าย' : h < 21 ? 'สวัสดีตอนเย็น' : 'สวัสดีตอนค่ำ';
+    let s = hi + 'จ้า ' + (h < 5 || h >= 19 ? '🌙' : '☀️') + ' ';
     s += c.today.length ? 'วันนี้มี <b>' + c.today.length + '</b> รายการ' : 'วันนี้ว่าง ไม่มีนัดเลย';
     if (c.late.length) s += '<br>⚠️ เลยกำหนด <b>' + c.late.length + '</b> งาน';
     if (c.soonDue.length) s += '<br>⏰ เดดไลน์ใน 3 วัน <b>' + c.soonDue.length + '</b> งาน';
