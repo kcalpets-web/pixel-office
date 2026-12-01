@@ -9,7 +9,7 @@
   const nm = id => Store.name(id, IO.STAFF[id].name);
   const today = () => T.iso(new Date());
   // speech endings per staff member
-  const END = { secretary: 'ค่ะ', archivist: 'ครับ', notifier: 'จ้า' };
+  const END = { secretary: 'ค่ะ', archivist: 'ครับ', notifier: 'จ้า', reporter: 'ครับ' };
 
   // ================= agents =================
   const A = {};
@@ -21,7 +21,8 @@
   const ROUTES = {
     secretary: { calendar: [[0.7, 2.75], [0.7, 3.55]], door: [[0.7, 2.75], [0.7, 1.7]] },
     archivist: { cabinet: [[5.95, 1.2], [5.95, 0.95]] },
-    notifier: { clock: [[1.6, 4.7], [4.5, 4.7], [4.5, 0.75]] },
+    notifier: { clock: [[1.6, 4.45], [4.5, 4.45], [4.5, 0.75]] },
+    reporter: { door: [[4.5, 4.3], [4.5, 1.1], [0.7, 1.1], [0.7, 1.7]] },
   };
   const SPEED = 2.4; // tiles per second
 
@@ -133,6 +134,7 @@
     if (id === 'secretary') return show('add');
     if (id === 'archivist') return show('backup');
     if (id === 'notifier') { show('today'); return summary(); }
+    if (id === 'reporter') { Report.open('today'); show('report'); return say('reporter', 'เช็กอินงานวันนี้ได้เลยครับ แตะชื่อลูกค้าหรือคลาสที่สอน 📊'); }
     const o = hitObject(x, y);
     if (o === 'calendar') return show('month');
     if (o === 'cabinet') return show('backup');
@@ -148,7 +150,7 @@
     speaker = id;
     const who = $('#who');
     who.className = 'who ' + id;
-    who.textContent = { secretary: '👩‍💼 ', archivist: '🤓 ', notifier: '🧡 ' }[id] + nm(id) + ' · ' + IO.STAFF[id].role;
+    who.textContent = { secretary: '👩‍💼 ', archivist: '🤓 ', notifier: '🧡 ', reporter: '📊 ' }[id] + nm(id) + ' · ' + IO.STAFF[id].role;
     $('#say').innerHTML = html;
     Object.values(A).forEach(a => { a.talk = false; });
     A[id].talk = true;
@@ -314,8 +316,13 @@
       ]);
       sum['!cols'] = [{ wch: 20 }, { wch: 24 }];
       XLSX.utils.book_append_sheet(wb, sum, 'สรุป');
+      const cr = Report.clientRows();
+      if (cr.length) { const cs = XLSX.utils.json_to_sheet(cr); cs['!cols'] = [{ wch: 18 }, { wch: 14 }, { wch: 10 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, cs, 'ลูกค้า'); }
       const name = 'pixel-office-backup-' + today() + '.xlsx';
-      XLSX.writeFile(wb, name);
+      if (Platform.dl) {
+        try { await Platform.dl.save({ filename: name, data: new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]) }); }
+        catch (e) { return say('archivist', 'ยังไม่ได้บันทึกไฟล์ครับ' + (e && e.code === 'declined' ? ' (กดยกเลิกไว้)' : '') ); }
+      } else XLSX.writeFile(wb, name);
       Store.data.lastBackup = new Date().toISOString(); Store.save();
       refresh();
       say('archivist', 'เก็บแฟ้มเรียบร้อยครับ ✅<br><small>' + name + ' · ' + ev.length + ' รายการ</small>');
@@ -460,17 +467,27 @@
 
   V.settings = (arg) => {
     const s = Store.data.settings, gc = Store.data.gcal, on = GCal.connected();
+    const gcard = GCal.viaClaude
+      ? '<div class="card"><h3><span>☁ Google Calendar</span><span>🟢</span></h3><div class="body"><div>เชื่อมผ่าน connector ของ Claude แล้ว ไม่ต้องตั้งค่าเพิ่ม</div><div class="btns"><button class="btn" data-act="gpull">🔄 ดึงข้อมูล</button></div><div class="hint">ถ้าเรียกไม่ได้ ให้ตรวจ claude.ai → Settings → Connectors และเมนูสิทธิ์ของหน้านี้</div></div></div>'
+      : null;
+    if (gcard) return gcard + V.settingsRest(arg);
     return '<div class="card"><h3><span>☁ Google Calendar</span><span>' + (on ? '🟢' : '⚪') + '</span></h3><div class="body">' +
       (on ? '<div>เชื่อมแล้ว' + (gc.email ? ': <b>' + esc(gc.email) + '</b>' : '') + '</div>' : '<div>ยังไม่ได้เชื่อม</div>') +
       '<label class="f">OAuth Client ID</label><input class="in" id="s-cid" value="' + esc(s.clientId) + '" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">' +
       '<div class="btns">' + (on ? '<button class="btn" data-act="gpull">🔄 ดึงข้อมูล</button><button class="btn n" data-act="gout">ออกจากระบบ</button>' : '<button class="btn b" data-act="gin">🔑 เชื่อม Google</button>') + '</div>' +
-      '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>' +
+      '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>' + V.settingsRest(arg);
+  };
+  V.settingsRest = (arg) => {
+    return '' +
       '<div class="card"><h3><span>👥 ชื่อพนักงาน</span></h3><div class="body">' +
       Object.keys(IO.STAFF).map(id => '<label class="f">' + IO.STAFF[id].role + '</label><input class="in" data-name="' + id + '" value="' + esc(nm(id)) + '" maxlength="16"' + (arg && arg.rename === id ? ' autofocus' : '') + '>').join('') +
       '<div class="btns"><button class="btn y" data-act="names">💾 บันทึกชื่อ</button></div><div class="hint">แตะค้างที่ตัวพนักงานในห้องเพื่อมาหน้านี้ได้</div></div></div>' +
       '<div class="card"><h3><span>🧹 ข้อมูลในเครื่อง</span></h3><div class="body"><div class="hint">ข้อมูลทั้งหมดเก็บในเบราว์เซอร์เครื่องนี้ · สำรองเป็น Excel ก่อนล้างนะ</div>' +
       '<div class="btns"><button class="btn n" data-act="reset">ล้างข้อมูลทั้งหมด</button></div></div></div>';
   };
+
+  V.report = () => Report.view();
+  V.clients = () => Report.clientsView();
 
   function show(v, arg) {
     current = v; currentArg = arg;
@@ -482,7 +499,7 @@
 
   // ---------- view events (delegated) ----------
   $('#view').addEventListener('click', async ev => {
-    const seg = ev.target.closest('.seg button');
+    const seg = ev.target.closest('#f-kind button, #f-rem button, #r-rem button');
     if (seg) {
       const box = seg.parentElement;
       if (box.id === 'f-kind') box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === seg));
@@ -569,10 +586,14 @@
       }
     }
   });
+  $('#view').addEventListener('click', ev => Report.onClick(ev));
+  $('#view').addEventListener('change', ev => Report.onInput(ev));
+  $('#view').addEventListener('input', ev => { if (ev.target.dataset && ev.target.dataset.base) Report.onInput(ev); });
   $('#view').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'q') { ev.preventDefault(); $('[data-act="parse"]').click(); } });
 
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
     const v = b.dataset.v;
+    if (v === 'report') { Report.open('today'); Report.autoPrefill(); }
     show(v);
     const hi = {
       add: ['secretary', 'มีนัดหรือเดดไลน์อะไร บอก' + nm('secretary') + 'ได้เลยค่ะ ✍️'],
@@ -580,6 +601,7 @@
       backup: ['archivist', 'ตู้เอกสารพร้อมครับ จะสำรองหรือนำเข้าไฟล์ Excel ดีครับ? 📁'],
       remind: ['notifier', 'ตั้งเวลาเตือนได้ที่นี่เลยจ้า 🔔'],
       settings: ['secretary', 'ตั้งค่าการเชื่อม Google และชื่อพนักงานได้ที่นี่ค่ะ'],
+      report: ['reporter', 'เช็กอินงานวันนี้ได้เลยครับ 📊 เสร็จแล้วไปที่ “สรุป/ส่ง”'],
     }[v];
     if (hi) say(hi[0], hi[1]); else summary();
   }));
@@ -587,11 +609,19 @@
   // ================= boot =================
   tickClock(); setInterval(tickClock, 15e3);
   show('today');
-  summary();
   requestAnimationFrame(frame);
+  (async () => {
+    await Platform.ready;
+    if (Platform.mcp) { GCalMCP.attach(Platform.mcp); Object.assign(GCal, GCalMCP); }
+    if (Platform.db) await Store.attachDb(Platform.db);
+    await Report.init({ say, job, show, refresh, esc, YES, nm }, Platform.db);
+    tickClock(); show(current, currentArg);
+    summary();
+    if (GCal.connected()) { await pullGoogle(); refresh(); summary(); }
+  })();
   // re-render today list at midnight / when returning to the app
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(); refresh(); } });
 
   // test hook
-  window.__po = { A, say, show, job, goTo, goHome, Store, saveFlow, exportXlsx };
+  window.__po = { A, say, show, job, goTo, goHome, Store, saveFlow, exportXlsx, Report };
 })();

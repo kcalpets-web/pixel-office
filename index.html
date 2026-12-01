@@ -34,16 +34,20 @@
     <button data-v="add"><i>➕</i>เพิ่ม</button>
     <button data-v="month"><i>📅</i>ปฏิทิน</button>
     <button data-v="backup"><i>🗄️</i>สำรอง</button>
+    <button data-v="report"><i>📊</i>รายงาน</button>
     <button data-v="remind"><i>🔔</i>เตือน</button>
     <button data-v="settings"><i>🚪</i>ตั้งค่า</button>
   </nav>
 </div>
 <input type="file" id="file" accept=".xlsx,.xls" hidden>
 <script src="vendor/xlsx.full.min.js" defer></script>
+<script src="js/platform.js"></script>
 <script src="js/iso.js"></script>
 <script src="js/thai.js"></script>
 <script src="js/store.js"></script>
 <script src="js/gcal.js"></script>
+<script src="js/gcal-mcp.js"></script>
+<script src="js/report.js"></script>
 <script src="js/app.js"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');</script>
 </body>

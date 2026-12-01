@@ -20,7 +20,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #panel { flex: 1; overflow-y: auto; padding: 10px 12px 14px; -webkit-overflow-scrolling: touch; }
 .bubble { background: #fff; border: 3px solid var(--ink); border-radius: 4px; padding: 8px 10px; line-height: 1.5; box-shadow: 3px 3px 0 #0005; min-height: 64px; }
 .who { font-size: 12px; font-weight: 700; color: var(--blue); }
-.who.archivist { color: #3f8a45; } .who.notifier { color: #d0802a; }
+.who.archivist { color: #3f8a45; } .who.notifier { color: #d0802a; } .who.reporter { color: #7a52b0; }
 .say b { color: var(--red); }
 .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .btns:empty { display: none; }
@@ -67,3 +67,24 @@ label.f { display: block; font-size: 13px; font-weight: 600; margin: 8px 0 3px; 
 #nav button { flex: 1; background: var(--paper); border: 2px solid #000; border-radius: 4px; font-size: 11px; padding: 3px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font-weight: 600; }
 #nav button i { font-style: normal; font-size: 17px; line-height: 1.2; }
 #nav button.on { background: var(--gold); }
+
+/* report (บังเอิญ) */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: #fff; border: 2px solid var(--ink); border-radius: 4px; padding: 5px 8px; font-size: 13px; cursor: pointer; font-weight: 600; }
+.chip.on { background: #e7dcf7; border-color: #7a52b0; }
+.chip.add { border-style: dashed; color: #8a7d70; }
+.chip .tm { font-weight: 400; margin-left: 4px; color: #7a52b0; }
+.num { min-width: 26px; text-align: center; }
+.out { font-family: ui-monospace, Menlo, monospace; font-size: 13px; resize: vertical; }
+.card.warn { background: #fde7c8; }
+.plan { background: var(--paper); border: 2px dashed var(--line); border-radius: 4px; padding: 6px 8px; margin: 6px 0; font-size: 13px; max-height: 40vh; overflow: auto; }
+.pk { margin-bottom: 6px; align-items: center; } .pk .in { padding: 5px 6px; font-size: 13px; } .pk .ic { flex: none; }
+.scrim { position: fixed; inset: 0; background: #0008; display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+.scrim.open { display: flex; }
+.sheet { background: var(--paper); width: 100%; max-width: 480px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 6px 6px 0 0; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); max-height: 86%; overflow: auto; }
+.sheet h3 { margin: 0 0 8px; font-size: 17px; }
+.quick { display: flex; gap: 5px; overflow-x: auto; padding: 6px 0; }
+.quick button { flex: none; background: #fff; border: 2px solid var(--ink); border-radius: 4px; padding: 4px 8px; font-size: 13px; cursor: pointer; }
+.quick button.on { background: var(--gold); }
+.pricebox { display: flex; justify-content: space-between; background: #fff; border: 2px solid var(--line); border-radius: 4px; padding: 6px 8px; margin-top: 8px; }
+#nav button { font-size: 10px; }

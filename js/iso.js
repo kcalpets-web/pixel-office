@@ -173,6 +173,7 @@
     secretary: { name: 'กฐิน', role: 'เลขา', look: { hair: '#5b3a2c', hair2: '#7d5440', top: '#4b6fa8', top2: '#38568a', bun: 1, badge: 1 } },
     archivist: { name: 'มะยม', role: 'ฝ่ายเอกสาร', look: { hair: '#2e2a3a', hair2: '#4a4560', top: '#5fae5a', top2: '#3f8a45', glasses: 1, short: 1, legs: '#4a4c66' } },
     notifier:  { name: 'เป็นสุข', role: 'ฝ่ายแจ้งเตือน', look: { hair: '#c96a3a', hair2: '#e08a55', top: '#f2a03d', top2: '#d0802a', short: 1, legs: '#4a4c66' } },
+    reporter:  { name: 'บังเอิญ', role: 'ฝ่ายรายงาน', look: { hair: '#1f1b2b', hair2: '#3b3550', top: '#9b6fd1', top2: '#7a52b0', glasses: 1, legs: '#4a4c66' } },
   };
 
   // desks: desk box, seat spot (feet, where the agent sits), facing down toward viewer
@@ -180,6 +181,7 @@
     secretary: { x: 2.4, y: 3.3, w: 2.0, d: 0.9, seat: [3.4, 2.75] },
     archivist: { x: 4.6, y: 1.7, w: 1.8, d: 0.9, seat: [5.5, 1.2] },
     notifier:  { x: 0.7, y: 5.2, w: 1.8, d: 0.9, seat: [1.6, 4.7] },
+    reporter:  { x: 4.3, y: 4.8, w: 1.8, d: 0.9, seat: [5.2, 4.3] },
   };
 
   // where agents walk to for each job
@@ -239,7 +241,7 @@
     wallX(g, 5.0, 6.2, 2.2, 3.4, C.wallTop, C.ol); wallX(g, 5.15, 6.05, 2.35, 3.25, C.rug2);
     wallX(g, 5.15, 5.6, 2.35, 2.8, C.gold);
     // rug
-    floorQuad(g, 3.6, 4.4, 2.8, 2.2, C.rug); floorQuad(g, 3.8, 4.6, 2.4, 1.8, C.rug2);
+    floorQuad(g, 3.9, 3.8, 2.8, 2.6, C.rug); floorQuad(g, 4.1, 4.0, 2.4, 2.2, C.rug2);
   }
 
   // returns list of drawables with depth key
@@ -281,14 +283,8 @@
       blobs.forEach(([a, b, c]) => disc(a - 1, b - 2, Math.max(1, c - 4), C.green3));
     });
     plant(0.15, 0.15, 1.3);
-    plant(6.2, 3.4, 1);
-    // meeting table + stools
-    add(4.4 + 5.0 + 1, () => {
-      box(g, 4.4, 5.0, 0, 1.4, 1.0, 1.0, wood);
-      box(g, 4.7, 5.25, 1.0, 0.5, 0.35, 0.02, { t: C.paper, l: C.paper, r: C.paper });
-    });
-    [[4.0, 5.3], [6.0, 5.3], [4.9, 6.2]].forEach(([x, y]) => add(x + y + 0.4, () =>
-      box(g, x, y, 0, 0.35, 0.35, 0.6, { t: C.gold, l: '#d9a23a', r: '#b9862b' })));
+    plant(6.3, 3.2, 1);
+    plant(6.25, 6.1, 0.9);
     // desks
     Object.values(DESKS).forEach((d) => {
       // chair behind desk (drawn before the agent)

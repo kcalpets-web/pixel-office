@@ -4,12 +4,17 @@
 - **กฐิน** (เลขา) นัดหมาย/เดดไลน์ → Google Calendar
 - **มะยม** (ฝ่ายเอกสาร) สำรอง/นำเข้า Excel (.xlsx)
 - **เป็นสุข** (ฝ่ายแจ้งเตือน) สรุปงาน + นัด "☀️ สรุปงานวันนี้" ทุกเช้าใน Google Calendar
+- **บังเอิญ** (ฝ่ายรายงาน) เช็กอิน PT/คลาส/BF-BS/ยอดขาย → ฟอร์ม Fluke → db `reports/<YYYY-MM-DD>` → หักชั่วโมงลูกค้า + ลงปฏิทิน (ถามยืนยันก่อน)
+
+## 2 โหมด
+- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/clients`, `office/base`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads`
+- **GitHub Pages:** localStorage + Google sign-in ด้วย Client ID ของผู้ใช้ (บังเอิญใช้ได้แบบในเครื่องเท่านั้น)
 
 ## กฎ
 1. ตอบภาษาไทย สั้น ตรง อ่านบนมือถือ · งานภาพส่งภาพให้ดูก่อน
 2. **ทุกการเขียนลง Google Calendar ต้องให้ผู้ใช้กดยืนยันก่อน** (ผ่าน `say(..., YES)`)
 3. ข้อมูลอยู่ในเครื่องผู้ใช้ (localStorage `po_v1`) · ไม่มีเซิร์ฟเวอร์ · token Google อยู่ในหน่วยความจำเท่านั้น
-4. ห้ามใส่ Client ID / อีเมล / ข้อมูลส่วนตัวของผู้ใช้ลงในไฟล์ใน repo
+4. ห้ามใส่ Client ID / อีเมล / ข้อมูลส่วนตัวของผู้ใช้ลงในไฟล์ใน repo · **ชื่อลูกค้า แพ็กเกจ ราคา อยู่ใน db เท่านั้น** (repo เป็น public)
 5. ภาพทั้งหมดเป็นพิกเซลที่วาดเองด้วยโค้ด (`js/iso.js`) ภาพจากที่อื่นใช้เป็นแนวทางเท่านั้น
 6. ออกเวอร์ชันใหม่ → อัป `VERSION` ใน `sw.js`
 
@@ -20,6 +25,9 @@ js/iso.js    ฉากไอโซเมตริก: rasterizer, เฟอร�
 js/thai.js   วันที่ไทย + parse("พรุ่งนี้ บ่าย 2 ประชุม")
 js/store.js  ข้อมูลในเครื่อง
 js/gcal.js   Google Identity Services + Calendar REST
+js/platform.js  ตรวจโหมด (claude.use)
+js/gcal-mcp.js Google Calendar ผ่าน connector ของ claude.ai
+js/report.js   บังเอิญ: เช็กอิน/Fluke/ลูกค้า/ส่งรายงาน
 js/app.js    เดิน/คำพูด/หน้าต่างๆ · hook ทดสอบ window.__po
 vendor/xlsx.full.min.js  SheetJS 0.18.5 (Apache-2.0)
 ```

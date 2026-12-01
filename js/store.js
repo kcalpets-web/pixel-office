@@ -19,8 +19,27 @@
   d.settings = Object.assign({}, DEF.settings, d.settings);
   d.gcal = Object.assign({}, DEF.gcal, d.gcal);
 
+  // optional shared database (claude.ai artifact): doc office/state mirrors d
+  let db = null, dbTimer = null;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ }
+    if (db) {
+      clearTimeout(dbTimer);
+      dbTimer = setTimeout(() => { db.doc('office/state').set(JSON.parse(JSON.stringify(d))).catch(() => {}); }, 600);
+    }
+  }
+  async function attachDb(theDb) {
+    db = theDb;
+    try {
+      const snap = await db.doc('office/state').get();
+      if (snap.exists) {
+        const r = snap.data() || {};
+        ['events', 'names', 'lastBackup'].forEach(k => { if (r[k] !== undefined) d[k] = r[k]; });
+        d.settings = Object.assign({}, DEF.settings, r.settings || {});
+        d.gcal = Object.assign({}, DEF.gcal, r.gcal || {});
+        try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* ignore */ }
+      } else { save(); }
+    } catch (e) { /* stay local */ }
   }
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -28,7 +47,7 @@
 
   const Store = {
     get data() { return d; },
-    save,
+    save, attachDb,
     events() { return d.events.slice().sort((a, b) => sortKey(a).localeCompare(sortKey(b))); },
     find(id) { return d.events.find(e => e.id === id); },
     add(ev) {
@@ -53,7 +72,10 @@
     },
     name(id, fallback) { return d.names[id] || fallback; },
     setName(id, n) { if (n) d.names[id] = n; else delete d.names[id]; save(); },
-    reset() { localStorage.removeItem(KEY); location.reload(); },
+    reset() {
+      localStorage.removeItem(KEY);
+      if (db) db.doc('office/state').delete().catch(() => {}).then(() => location.reload()); else location.reload();
+    },
   };
 
   global.Store = Store;
