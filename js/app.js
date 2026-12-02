@@ -72,7 +72,7 @@
   }
 
   // ================= scene =================
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, camY = 0;
   const tagsEl = $('#tags');
   const tagEls = {};
   Object.keys(IO.STAFF).forEach(id => {
@@ -96,6 +96,16 @@
         if (el.textContent !== n) el.textContent = n;
         el.classList.toggle('on', speaker === id);
       });
+      // strip mode: pan the room so the speaker stays in view
+      const sc = $('#scene'), st = $('#stage');
+      if (sc.classList.contains('strip')) {
+        const full = cv.clientHeight, view = sc.clientHeight;
+        const who = A[speaker] ? speaker : 'secretary';
+        const [, hy] = IO.headPos(who, A[who]);
+        const want = Math.max(0, Math.min(full - view, hy / IO.H * full - view * 0.25));
+        camY += (want - camY) * 0.2;
+        st.style.transform = 'translateY(' + (-Math.round(camY)) + 'px)';
+      } else if (camY) { camY = 0; st.style.transform = ''; }
     }
     requestAnimationFrame(frame);
   }
@@ -129,6 +139,7 @@
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => cv.addEventListener(t, () => clearTimeout(pressT)));
   cv.addEventListener('click', ev => {
     if (longFired) return;
+    if ($('#scene').classList.contains('strip')) return show('today');
     const [x, y] = scenePoint(ev);
     const id = hitAgent(x, y);
     if (id === 'secretary') return show('add');
@@ -159,15 +170,16 @@
     setTimeout(() => { if (my === sayToken) A[id].talk = false; }, Math.min(4000, 600 + plain * 45));
     const ask = $('#ask');
     ask.innerHTML = '';
-    $('#panel').scrollTop = 0;
+    requestAnimationFrame(refit);
     if (!buttons || !buttons.length) return Promise.resolve(null);
     return new Promise(res => {
       buttons.forEach(b => {
         const el = document.createElement('button');
         el.className = 'btn ' + (b.c || ''); el.textContent = b.t;
-        el.onclick = () => { if (my !== sayToken) return; ask.innerHTML = ''; res(b.v); };
+        el.onclick = () => { if (my !== sayToken) return; ask.innerHTML = ''; requestAnimationFrame(refit); res(b.v); };
         ask.appendChild(el);
       });
+      requestAnimationFrame(refit);
     });
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
@@ -407,25 +419,25 @@
     const next = ev.filter(e => e.date > t && e.date <= wk).map(e => [e, 0]).concat(remote.filter(r => r.date > t && r.date <= wk).map(r => [r, 1]))
       .sort((a, b) => (a[0].date + (a[0].time || '99')).localeCompare(b[0].date + (b[0].time || '99')));
     const pending = ev.filter(e => !e.gid && e.date >= t).length;
-    return (late.length ? listCard('⚠️ เลยกำหนด', late.map(e => row(e))) : '') +
-      listCard('📋 วันนี้ · ' + T.nice(t), tod.map(([e, r]) => row(e, r))) +
-      listCard('🗓️ 7 วันข้างหน้า', next.map(([e, r]) => row(e, r))) +
+    const tabs = [['tod', '📋 วันนี้ ' + tod.length], ['next', '🗓️ 7 วัน ' + next.length]].concat(late.length ? [['late', '⚠️ เลย ' + late.length]] : []);
+    let tab = UI.get('today', 'tod'); if (tab === 'late' && !late.length) tab = 'tod';
+    const rows = tab === 'late' ? late.map(e => row(e)) : (tab === 'next' ? next : tod).map(([e, r]) => row(e, r));
+    return '<div class="card fill">' + UI.tabs('today', tabs, tab) + UI.list('today-' + tab, rows) + '</div>' +
       (pending && Store.data.settings.clientId ? '<button class="btn b" data-act="sync" style="width:100%">☁ ลงรายการที่ค้าง (' + pending + ') ใน Google</button>' : '');
   };
 
   const REMINDS = [[0, 'ตรงเวลา'], [10, '10 นาที'], [60, '1 ชม.'], [1440, '1 วัน'], [10080, '1 สัปดาห์']];
   V.add = (draft) => {
     const d = Object.assign({ title: '', kind: 'meet', date: selDay >= today() ? selDay : today(), time: '', note: '', remind: Store.data.settings.remind.slice() }, draft || {});
-    return '<div class="card"><h3><span>' + (d.id ? '✏️ แก้รายการ' : '➕ บอก' + esc(nm('secretary'))) + '</span></h3><div class="body">' +
-      (d.id ? '' : '<label class="f">พิมพ์สั้นๆ ให้' + esc(nm('secretary')) + 'กรอกให้</label><div class="two"><input class="in" id="q" placeholder="เช่น พรุ่งนี้ บ่าย 2 ประชุมทีม" style="flex:3"><button class="btn" data-act="parse" style="flex:1">✨ กรอก</button></div>' +
-        '<div class="hint">รู้จัก: วันนี้ · พรุ่งนี้ · วันศุกร์ · 15/12 · 3 ม.ค. · 14:00 · บ่าย 2 · 2 ทุ่ม · คำว่า "ส่ง/เดดไลน์" = เดดไลน์</div>') +
+    return '<div class="card"><div class="body compact">' +
+      (d.id ? '' : '<div class="two"><input class="in" id="q" placeholder="พิมพ์สั้นๆ เช่น พรุ่งนี้ บ่าย 2 ประชุม" style="flex:3"><button class="btn" data-act="parse" style="flex:1">✨ กรอก</button></div>') +
       '<label class="f">หัวข้อ</label><input class="in" id="f-title" value="' + esc(d.title) + '" maxlength="120">' +
       '<label class="f">ประเภท</label><div class="seg" id="f-kind"><button data-k="meet" class="' + (d.kind === 'meet' ? 'on' : '') + '">📅 นัดหมาย</button><button data-k="due" class="' + (d.kind === 'due' ? 'on' : '') + '">⏰ เดดไลน์</button></div>' +
       '<div class="two"><div><label class="f">วันที่</label><input class="in" type="date" id="f-date" value="' + d.date + '"></div>' +
       '<div><label class="f">เวลา (เว้นว่าง = ทั้งวัน)</label><input class="in" type="time" id="f-time" value="' + d.time + '"></div></div>' +
       '<label class="f">เตือนล่วงหน้า (เลือกได้หลายอัน)</label><div class="seg" id="f-rem">' +
       REMINDS.map(([m, l]) => '<button data-m="' + m + '" class="' + (d.remind.includes(m) ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
-      '<label class="f">รายละเอียด</label><textarea class="in" id="f-note" rows="2" maxlength="500">' + esc(d.note) + '</textarea>' +
+      '<label class="f">รายละเอียด</label><input class="in" id="f-note" maxlength="500" value="' + esc(d.note) + '">' +
       '<div class="btns"><button class="btn y" data-act="submit">📨 ส่งให้' + esc(nm('secretary')) + '</button>' + (d.id ? '<button class="btn" data-act="cancel">ยกเลิก</button>' : '') + '</div>' +
       '<input type="hidden" id="f-id" value="' + (d.id || '') + '"></div></div>';
   };
@@ -445,7 +457,7 @@
     }
     const list = (byDay[selDay] || []).slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99')).map(e => row(e, !e.id));
     return '<div class="card"><h3><button class="ic" data-act="prev">◀</button><span>' + T.MON_FULL[m] + ' ' + (y + 543) + '</span><button class="ic" data-act="next">▶</button></h3><div class="month">' + cells + '</div></div>' +
-      listCard('🗓️ ' + T.rel(selDay) + (T.rel(selDay) !== T.nice(selDay) ? ' · ' + T.nice(selDay) : ''), list, '<button class="ic" data-act="addday" title="เพิ่ม">➕</button>');
+      '<div class="card fill"><h3><span>🗓️ ' + T.rel(selDay) + (T.rel(selDay) !== T.nice(selDay) ? ' · ' + T.nice(selDay) : '') + '</span><button class="ic" data-act="addday" title="เพิ่ม">➕</button></h3>' + UI.list('day', list) + '</div>';
   };
 
   V.backup = () => {
@@ -473,20 +485,27 @@
     const gcard = GCal.viaClaude
       ? '<div class="card"><h3><span>☁ Google Calendar</span><span>🟢</span></h3><div class="body"><div>เชื่อมผ่าน connector ของ Claude แล้ว ไม่ต้องตั้งค่าเพิ่ม</div><div class="btns"><button class="btn" data-act="gpull">🔄 ดึงข้อมูล</button></div><div class="hint">ถ้าเรียกไม่ได้ ให้ตรวจ claude.ai → Settings → Connectors และเมนูสิทธิ์ของหน้านี้</div></div></div>'
       : null;
-    if (gcard) return gcard + V.settingsRest(arg);
+    const tab = arg && arg.rename ? 'names' : UI.get('set', 'g');
+    const head = UI.tabs('set', [['g', '☁ Google'], ['names', '👥 ชื่อ'], ['data', '🧹 ข้อมูล']], tab);
+    if (tab !== 'g') return head + V.settingsRest(arg, tab);
+    if (gcard) return head + gcard;
+    return head + gcardWeb();
+  };
+  const gcardWeb = () => {
+    const s = Store.data.settings, gc = Store.data.gcal, on = GCal.connected();
     return '<div class="card"><h3><span>☁ Google Calendar</span><span>' + (on ? '🟢' : '⚪') + '</span></h3><div class="body">' +
       (on ? '<div>เชื่อมแล้ว' + (gc.email ? ': <b>' + esc(gc.email) + '</b>' : '') + '</div>' : '<div>ยังไม่ได้เชื่อม</div>') +
       '<label class="f">OAuth Client ID</label><input class="in" id="s-cid" value="' + esc(s.clientId) + '" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">' +
       '<div class="btns">' + (on ? '<button class="btn" data-act="gpull">🔄 ดึงข้อมูล</button><button class="btn n" data-act="gout">ออกจากระบบ</button>' : '<button class="btn b" data-act="gin">🔑 เชื่อม Google</button>') + '</div>' +
-      '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>' + V.settingsRest(arg);
+      '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>';
   };
-  V.settingsRest = (arg) => {
-    return '' +
-      '<div class="card"><h3><span>👥 ชื่อพนักงาน</span></h3><div class="body">' +
-      Object.keys(IO.STAFF).map(id => '<label class="f">' + IO.STAFF[id].role + '</label><input class="in" data-name="' + id + '" value="' + esc(nm(id)) + '" maxlength="16"' + (arg && arg.rename === id ? ' autofocus' : '') + '>').join('') +
-      '<div class="btns"><button class="btn y" data-act="names">💾 บันทึกชื่อ</button></div><div class="hint">แตะค้างที่ตัวพนักงานในห้องเพื่อมาหน้านี้ได้</div></div></div>' +
-      '<div class="card"><h3><span>🧹 ข้อมูลในเครื่อง</span></h3><div class="body"><div class="hint">ข้อมูลทั้งหมดเก็บในเบราว์เซอร์เครื่องนี้ · สำรองเป็น Excel ก่อนล้างนะ</div>' +
+  V.settingsRest = (arg, tab) => {
+    if (tab === 'data') return '<div class="card"><h3><span>🧹 ข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
       '<div class="btns"><button class="btn n" data-act="reset">ล้างข้อมูลทั้งหมด</button></div></div></div>';
+    return '' +
+      '<div class="card"><div class="body compact">' +
+      Object.keys(IO.STAFF).map(id => '<label class="f">' + IO.STAFF[id].role + '</label><input class="in" data-name="' + id + '" value="' + esc(nm(id)) + '" maxlength="16"' + (arg && arg.rename === id ? ' autofocus' : '') + '>').join('') +
+      '<div class="btns"><button class="btn y" data-act="names">💾 บันทึกชื่อ</button></div></div></div>';
   };
 
   V.report = () => Report.view();
@@ -495,12 +514,29 @@
   function show(v, arg) {
     current = v; currentArg = arg;
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    $('#view').innerHTML = V[v](arg);
+    $('#scene').classList.toggle('strip', v !== 'today');
+    const el = $('#view');
+    const render = () => { el.innerHTML = V[v](arg); };
+    $('#app').classList.remove('tight');
+    UI.begin(); render(); UI.fit(el, render);
+    if (el.scrollHeight > el.clientHeight + 1) { $('#app').classList.add('tight'); UI.begin(); render(); UI.fit(el, render); }
     const af = $('#view [autofocus]'); if (af) { af.focus(); af.select(); }
   }
   function refresh() { if (current !== 'add') show(current, currentArg); }
+  // bubble size changed: re-fit the current view if it no longer fits (or now has spare room)
+  let lastBubbleH = 0;
+  function refit() {
+    const h = $('#bubble').offsetHeight;
+    if (h === lastBubbleH) return;
+    lastBubbleH = h;
+    if (current !== 'add') show(current, currentArg);
+  }
 
   // ---------- view events (delegated) ----------
+  $('#view').addEventListener('click', ev => {
+    if (UI.click(ev)) { ev.stopImmediatePropagation(); refresh(); }
+  }, true);
+  window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(refresh, 200); });
   $('#view').addEventListener('click', async ev => {
     const seg = ev.target.closest('#f-kind button, #f-rem button, #r-rem button');
     if (seg) {

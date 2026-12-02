@@ -28,6 +28,7 @@ js/store.js  ข้อมูลในเครื่อง
 js/gcal.js   Google Identity Services + Calendar REST
 js/platform.js  ตรวจโหมด (claude.use)
 js/gcal-mcp.js Google Calendar ผ่าน connector ของ claude.ai
+js/ui.js       หน้าจอเดียว: UI.list (แบ่งหน้าอัตโนมัติ) · UI.tabs · UI.fit
 js/progress.js บังเอิญ: ยอดเดือน/เป้า/รายได้/นำเข้า Fluke Tracker
 js/report.js   บังเอิญ: เช็กอิน/Fluke/ลูกค้า/ส่งรายงาน
 js/app.js    เดิน/คำพูด/หน้าต่างๆ · hook ทดสอบ window.__po

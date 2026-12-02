@@ -263,34 +263,39 @@
   const stepper = (g, i, label) => '<div class="row"><div class="x">' + label + '</div><button class="ic" data-r="step" data-v="' + g + ':' + i + ':-1">➖</button><b class="num">' + S.today[g][i] + '</b><button class="ic" data-r="step" data-v="' + g + ':' + i + ':1">➕</button></div>';
   const card = (title, body) => '<div class="card"><h3><span>' + title + '</span></h3><div class="body">' + body + '</div></div>';
 
+  const STEPS = [['today', '🏋️ PT'], ['cls', '🎵 คลาส'], ['extra', '💰 ขาย'], ['tmr', '📅 พรุ่งนี้'], ['send', '📨 ส่ง']];
   function view() {
-    const head = '<div class="card"><div class="body"><div class="two"><input class="in" type="date" id="r-date" value="' + date + '"><button class="btn" data-r="prefill">📅 ดึงจากปฏิทิน</button></div>' +
-      '<div class="seg" style="margin-top:8px">' + [['today', 'วันนี้'], ['tmr', 'พรุ่งนี้'], ['send', '📨 ส่ง'], ['goal', '📈 เป้า'], ['clients', '👥 ลูกค้า']].map(([k, l]) => '<button data-r="tab" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div></div>';
+    const head = '<div class="rhead"><input class="in" type="date" id="r-date" value="' + date + '"><button class="btn sm" data-r="prefill" title="ดึงจากปฏิทิน">📅 ดึง</button>' +
+      '<button class="btn sm' + (tab === 'goal' ? ' on' : '') + '" data-r="tab" data-v="goal">📈 เป้า</button><button class="btn sm' + (tab === 'clients' ? ' on' : '') + '" data-r="tab" data-v="clients">👥</button></div>';
+    if (tab === 'goal') return head + Progress.view({ date, today: S.today }, esc, alertsCard(), UI.get('goal', 'sum'));
+    if (tab === 'clients') return head + clientsView();
+    const si = Math.max(0, STEPS.findIndex(x => x[0] === tab));
+    const steps = '<div class="steps">' + STEPS.map(([k, l], i) => '<button data-r="tab" data-v="' + k + '" class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + l + '</button>').join('') + '</div>';
     let body = '';
     if (tab === 'today') {
+      body = card('🏋️ PT / 5ST / RA วันนี้ · แตะชื่อที่สอน', personChips('today'));
+    } else if (tab === 'cls') {
+      body = card('🎵 คลาสวันนี้', classChips('today')) + card('📌 กิจกรรมอื่นวันนี้', otherChips('today'));
+    } else if (tab === 'extra') {
       const soldTotal = S.today.sold.reduce((a, s) => a + (s.final || 0), 0);
-      body = card('🏋️ PT / 5ST / RA วันนี้', personChips('today')) + card('🎵 คลาสวันนี้', classChips('today')) +
-        card('⏱️ Body First / Body Start (ชั่วโมง)', stepper('bf', 0, 'BF1') + stepper('bf', 1, 'BF2') + stepper('bf', 2, 'BF3') + stepper('bs', 0, 'BS1') + stepper('bs', 1, 'BS2')) +
-        card('💰 ยอดขายวันนี้' + (soldTotal ? ' · ' + fmt(soldTotal) + ' บาท' : ''), S.today.sold.map((s, i) => '<div class="row"><div class="x">' + esc(s.name) + ' · ' + esc(s.tier) + ' ' + s.hrs + ' ครั้ง</div><b>' + fmt(s.final) + '</b><button class="ic" data-r="sale" data-v="' + i + '">✏️</button></div>').join('') +
-          '<div class="chips" style="margin-top:6px"><button class="chip add" data-r="sale" data-v="-1">+ เพิ่มยอดขาย</button></div>') +
-        card('📌 กิจกรรมอื่นวันนี้', otherChips('today'));
-    } else if (tab === 'goal') {
-      body = Progress.view({ date, today: S.today }, esc, alertsCard());
+      body = card('⏱️ BF / BS (ชั่วโมง)', '<div class="steppers">' + stepper('bf', 0, 'BF1') + stepper('bf', 1, 'BF2') + stepper('bf', 2, 'BF3') + stepper('bs', 0, 'BS1') + stepper('bs', 1, 'BS2') + '</div>') +
+        card('💰 ยอดขายวันนี้' + (soldTotal ? ' · ' + fmt(soldTotal) + ' บาท' : ''), UI.list('sold', S.today.sold.map((s, i) => '<div class="row"><div class="x">' + esc(s.name) + ' · ' + esc(s.tier) + ' ' + s.hrs + '</div><b>' + fmt(s.final) + '</b><button class="ic" data-r="sale" data-v="' + i + '">✏️</button></div>'), 'ไม่มียอดขาย ข้ามได้เลย') +
+          '<div class="chips" style="margin-top:6px"><button class="chip add" data-r="sale" data-v="-1">+ เพิ่มยอดขาย</button></div>');
     } else if (tab === 'tmr') {
-      body = card('🏋️ นัด PT พรุ่งนี้ (' + ddmmyy(1) + ')', personChips('tmr')) + card('🎵 คลาสพรุ่งนี้', classChips('tmr')) + card('📌 กิจกรรมอื่นพรุ่งนี้', otherChips('tmr'));
+      body = card('🏋️ นัด PT พรุ่งนี้ (' + ddmmyy(1) + ')', personChips('tmr')) + card('🎵 คลาส / 📌 อื่นๆ พรุ่งนี้', classChips('tmr') + '<div style="height:6px"></div>' + otherChips('tmr'));
     } else {
-      const A = S.today, M = S.tmr;
+      const A = S.today, M = S.tmr, n = nums(), m = mtd(), tg = Progress.targets(date.slice(0, 7));
       const missing = [...A.pt, ...A.cls, ...A.other, ...M.pt, ...M.cls, ...M.other].filter(x => !x.time).length;
       body = (missing ? '<div class="card warn"><div class="body">⚠️ มี ' + missing + ' รายการที่ยังไม่ใส่เวลา</div></div>' : '') +
-        card('📨 ส่งให้' + esc(api.nm('reporter')), '<button class="btn y" data-r="send" style="width:100%">📨 ส่งรายงาน + อัปเดตปฏิทิน/ชั่วโมง</button><div class="hint">บังเอิญจะบันทึกรายงาน แล้วแสดงรายการที่จะแก้ในปฏิทินและชั่วโมงลูกค้าให้กดยืนยันก่อน</div>') +
-        card('1) ฟอร์ม Fluke', '<textarea class="in out" id="out1" readonly rows="14">' + esc(buildFluke()) + '</textarea><button class="btn" data-r="copy" data-v="out1" style="width:100%;margin-top:6px">📋 คัดลอกฟอร์ม Fluke</button>') +
-        card('2) รายละเอียด', '<textarea class="in out" id="out2" readonly rows="10">' + esc(buildText()) + '</textarea><button class="btn" data-r="copy" data-v="out2" style="width:100%;margin-top:6px">📋 คัดลอกรายละเอียด</button>') +
-        card('📈 ยอดเดือนนี้ (รวมวันนี้)', (() => { const m = mtd(), tg = Progress.targets(date.slice(0, 7));
-          return '<div class="minis"><div><span>Con</span><b>' + m.con + (tg.ptcond ? '/' + tg.ptcond : '') + '</b></div><div><span>ขาย</span><b>' + fmt(m.sold) + '</b></div><div><span>RA</span><b>' + m.ra + '</b></div><div><span>คลาส</span><b>' + Progress.classTotal(m) + '</b></div></div>' +
-            '<div class="hint">นับเองจากรายงานรายวัน ไม่ต้องปิดวัน · ดูเป้าและรายได้ที่แท็บ 📈 เป้า</div>' +
-            '<div class="btns"><button class="btn n" data-r="reset">ล้างเช็กอินวันนี้</button></div>'; })());
+        card('📋 สรุปวันที่ ' + ddmmyy(), '<div class="minis"><div><span>สอน</span><b>' + n.con + '</b></div><div><span>RA</span><b>' + n.ra + '</b></div><div><span>ขาย</span><b>' + fmt(n.sold) + '</b></div><div><span>นัดพรุ่งนี้</span><b>' + n.bk + '</b></div></div>' +
+          '<div class="hint">เดือนนี้: Con ' + m.con + (tg.ptcond ? '/' + tg.ptcond : '') + ' · ขาย ' + fmt(m.sold) + ' · คลาส ' + Progress.classTotal(m) + '</div>' +
+          '<button class="btn y big" data-r="send">📨 ส่งรายงาน + อัปเดตปฏิทิน/ชั่วโมง</button>' +
+          '<div class="btns"><button class="btn" data-r="copy" data-v="out1">📋 ฟอร์ม Fluke</button><button class="btn" data-r="copy" data-v="out2">📋 รายละเอียด</button><button class="btn" data-r="peek">👁 ดู</button></div>' +
+          '<div class="btns"><button class="btn n sm" data-r="reset">ล้างเช็กอินวันนี้</button></div>');
     }
-    return head + body;
+    const nav = '<div class="wiz">' + (si > 0 ? '<button class="btn" data-r="tab" data-v="' + STEPS[si - 1][0] + '">◀ ย้อน</button>' : '<span></span>') +
+      (si < STEPS.length - 1 ? '<button class="btn b" data-r="tab" data-v="' + STEPS[si + 1][0] + '">ถัดไป ▶</button>' : '<span></span>') + '</div>';
+    return head + steps + '<div class="wbody">' + body + '</div>' + nav;
   }
 
   function alerts() {
@@ -302,19 +307,39 @@
     return out;
   }
   function alertsCard() {
-    const a = alerts(); if (!a.length) return '';
-    return '<div class="card warn"><h3><span>⚠️ ลูกค้าใกล้หมด</span></h3><div class="body">' + a.map(x => '<div>' + esc(x.name) + ': ' + x.text + '</div>').join('') + '</div></div>';
+    const a = alerts(); if (!a.length) return null;
+    return { n: a.length, html: '<div class="card warn"><h3><span>⚠️ ลูกค้าใกล้หมด ' + a.length + ' รายการ</span></h3>' + UI.list('alerts', a.map(x => '<div class="row"><div class="x">' + esc(x.name) + ': ' + x.text + '</div></div>')) + '</div>' };
   }
 
   // ---------- clients (packages & hours) ----------
   function clientsView() {
-    const rows = REF.list.map((c, i) => '<div class="card"><h3><span>' + esc(c.name) + '</span><span class="hint">' + esc(hoursText(c)) + '</span></h3><div class="body">' +
-      (c.pkgs || []).map((p, j) => '<div class="two pk"><input class="in" data-c="' + i + ':' + j + ':name" value="' + esc(p.name) + '" placeholder="แพ็กเกจ">' +
-        '<input class="in" type="number" inputmode="numeric" data-c="' + i + ':' + j + ':left" value="' + (p.left == null ? '' : p.left) + '" placeholder="เหลือ ชม.">' +
-        '<input class="in" type="date" data-c="' + i + ':' + j + ':expires" value="' + esc(p.expires || '') + '"><button class="ic" data-r="delpkg" data-v="' + i + ':' + j + '">🗑️</button></div>').join('') +
-      '<div class="btns"><button class="btn" data-r="addpkg" data-v="' + i + '">+ แพ็กเกจ</button><button class="btn n" data-r="delclient" data-v="' + i + '">ลบลูกค้า</button></div></div></div>').join('');
-    return '<div class="card"><h3><span>👥 ลูกค้าและชั่วโมงคงเหลือ</span></h3><div class="body"><div class="two"><input class="in" id="c-new" placeholder="ชื่อลูกค้าใหม่"><button class="btn y" data-r="addclient">+ เพิ่ม</button></div>' +
-      '<div class="hint">แก้ตัวเลขแล้วกดบันทึก · ช่องว่าง = ยังไม่ระบุ · ข้อมูลนี้อยู่ในออฟฟิศของคุณเท่านั้น</div><div class="btns"><button class="btn b" data-r="saveclients">💾 บันทึก</button><button class="btn" data-r="tab" data-v="today">← กลับเช็กอิน</button></div></div></div>' + rows;
+    const rows = REF.list.map((c, i) => '<div class="row"><div class="x"><span>' + esc(c.name) + '</span><small>' + (esc(hoursText(c)) || 'ยังไม่มียอดชั่วโมง') + '</small></div><button class="ic" data-r="cedit" data-v="' + i + '">✏️</button></div>');
+    return '<div class="card"><div class="body compact"><div class="two"><input class="in" id="c-new" placeholder="ชื่อลูกค้าใหม่"><button class="btn y" data-r="addclient">+ เพิ่ม</button></div></div></div>' +
+      '<div class="card fill"><h3><span>👥 ลูกค้า ' + REF.list.length + ' คน</span><button class="btn sm" data-r="tab" data-v="today">← เช็กอิน</button></h3>' + UI.list('clients', rows) + '</div>';
+  }
+  function clientSheet(i) {
+    const c = REF.list[i]; if (!c) return;
+    c.pkgs = c.pkgs || [];
+    const box = sheet('<h3>' + esc(c.name) + '</h3><div class="hint">แพ็กเกจ · เหลือ (ชม.) · หมดอายุ</div>' +
+      c.pkgs.map((p, j) => '<div class="two pk"><input class="in" data-c="' + i + ':' + j + ':name" value="' + esc(p.name) + '" placeholder="แพ็กเกจ">' +
+        '<input class="in" type="number" inputmode="numeric" data-c="' + i + ':' + j + ':left" value="' + (p.left == null ? '' : p.left) + '" placeholder="เหลือ">' +
+        '<input class="in" type="date" data-c="' + i + ':' + j + ':expires" value="' + esc(p.expires || '') + '"><button class="ic" data-k="del" data-j="' + j + '">🗑️</button></div>').join('') +
+      '<div class="btns"><button class="btn" data-k="add">+ แพ็กเกจ</button><button class="btn n" data-k="rm">ลบลูกค้า</button></div>' +
+      '<div class="btns"><button class="btn" data-k="close">ปิด</button><button class="btn y" data-k="save">💾 บันทึก</button></div>');
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('[data-k]'); if (!b) return;
+      const k = b.dataset.k;
+      if (k === 'close') return closeSheet();
+      readClients();
+      if (k === 'add') { c.pkgs.push({ name: '', left: null, expires: '' }); return clientSheet(i); }
+      if (k === 'del') { c.pkgs.splice(Number(b.dataset.j), 1); return clientSheet(i); }
+      if (k === 'save') { await saveRef(); closeSheet(); api.refresh(); return api.say('reporter', 'บันทึกข้อมูล ' + esc(c.name) + ' แล้วครับ 💾'); }
+      if (k === 'rm') {
+        closeSheet();
+        const r = await api.say('reporter', 'ลบลูกค้า ' + esc(c.name) + ' ออกจากรายชื่อไหมครับ?', api.YES);
+        if (r === 'yes') { REF.list.splice(i, 1); await saveRef(); api.refresh(); }
+      }
+    });
   }
 
   // ---------- send + follow-up ----------
@@ -426,7 +451,9 @@
     const b = ev.target.closest('[data-r]'); if (!b) return;
     const scope = tab === 'tmr' ? 'tmr' : 'today', v = b.dataset.v;
     switch (b.dataset.r) {
-      case 'tab': if (v === 'clients') { readClients(); api.show('clients'); } else { tab = v; api.show('report'); } break;
+      case 'tab': tab = v; api.show('report'); break;
+      case 'cedit': clientSheet(Number(v)); break;
+      case 'peek': { const box = sheet('<h3>ฟอร์ม Fluke</h3><textarea class="in out" readonly rows="16">' + esc(buildFluke()) + '</textarea><div class="btns"><button class="btn" id="pk-x">ปิด</button></div>'); box.querySelector('#pk-x').onclick = closeSheet; break; }
       case 'person': personSheet(scope, v); break;
       case 'newperson': newNameSheet(scope); break;
       case 'class': classSheet(scope, v); break;
@@ -434,10 +461,11 @@
       case 'sale': saleSheet(Number(v)); break;
       case 'step': { const [g, i, d] = v.split(':'); S.today[g][i] = Math.max(0, S.today[g][i] + Number(d)); save(); api.refresh(); break; }
       case 'copy': {
-        const ta = document.getElementById(v); ta.focus(); ta.select();
+        const text = v === 'out1' ? buildFluke() : buildText();
         let ok = false;
-        try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (e) { try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
-        api.say('reporter', ok ? 'คัดลอกแล้วครับ วางส่งต่อได้เลย 📋' : 'คัดลอกอัตโนมัติไม่ได้ครับ กดค้างที่ข้อความแล้วเลือกคัดลอกนะครับ');
+        try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
+        if (ok) api.say('reporter', 'คัดลอกแล้วครับ วางส่งต่อได้เลย 📋');
+        else { const box = sheet('<h3>กดค้างแล้วเลือกคัดลอก</h3><textarea class="in out" readonly rows="16">' + esc(text) + '</textarea><div class="btns"><button class="btn" id="pk-x">ปิด</button></div>'); const ta = box.querySelector('textarea'); ta.focus(); ta.select(); box.querySelector('#pk-x').onclick = closeSheet; }
         break;
       }
       case 'prefill': {

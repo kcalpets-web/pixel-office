@@ -147,7 +147,7 @@
     return '<div class="kpi"><div class="kh"><span>' + label + '</span><b>' + fmt(done, isMoney ? 0 : 1).replace(/\.0$/, '') + (tgt ? ' / ' + fmt(tgt) : '') + ' ' + unit + '</b></div>' +
       (tgt ? '<div class="kbar"><i style="width:' + Math.min(100, pct).toFixed(1) + '%"></i></div><div class="kp">' + pct.toFixed(1) + '%</div>' : '') + pace + '</div>';
   }
-  function view(live, esc, alerts) {
+  function view(live, esc, alerts, tab) {
     const month = viewMonth, current = month === ym(T.iso(new Date()));
     const t = totals(month, current ? live : null), base = totals(month, current ? live : null, false);
     const tg = targets(month), ct = classTotal(t), inc = income(t), mo = MONTHS[month] || {}, b = bg(month);
@@ -157,31 +157,35 @@
     const inp = (id, label, v, type) => '<div><label class="f">' + label + '</label><input class="in" data-p="' + id + '" ' + (type === 'text' ? '' : 'type="number" inputmode="decimal"') + ' value="' + esc(v == null ? '' : v) + '"></div>';
     const off = mo.offset || {};
     const hasPay = PAY.rate && (PAY.rate.pt || PAY.rate.fivestar);
-    return '<div class="card"><h3><button class="ic" data-r="pm" data-v="-1">◀</button><span>📈 ' + T.MON_FULL[m - 1] + ' ' + (y + 543) + (pcts.length ? ' · ' + overall.toFixed(0) + '%' : '') + '</span><button class="ic" data-r="pm" data-v="1">▶</button></h3><div class="body">' +
-      (tg.inherited ? '<div class="hint">⚠️ ยังไม่ได้ตั้งเป้าเดือนนี้ ใช้เป้าของ ' + esc(tg.inherited) + ' ไปก่อน</div>' : '') +
+    const tabs = UI.tabs('goal', [['sum', '📈 ภาพรวม'], ['inc', '💵 รายได้'], ['set', '🎯 เป้า']].concat(alerts ? [['warn', '⚠️ ' + alerts.n]] : []).concat([['cfg', '⚙️']]), tab);
+    if (tab === 'warn' && alerts) return tabs + alerts.html;
+    const head = '<div class="card"><h3><button class="ic" data-r="pm" data-v="-1">◀</button><span>' + T.MON_FULL[m - 1] + ' ' + (y + 543) + (pcts.length ? ' · ' + overall.toFixed(0) + '%' : '') + '</span><button class="ic" data-r="pm" data-v="1">▶</button></h3>';
+    if (tab === 'inc') {
+      return tabs + head + '<div class="body">' + (hasPay ? [['ค่าคอมขาย', inc.comm], ['ค่าสอน PT', inc.pt], ['5ST', inc.fivestar], ['BF3', inc.bf3], ['คลาส ' + (ct - (PAY.classTarget || 0) >= 0 ? 'เกิน' : 'ขาด') + 'เป้า ' + Math.abs(ct - (PAY.classTarget || 0)), inc.cls]]
+          .map(([k, v]) => '<div class="row"><div class="x">' + k + '</div><b>' + fmt(v, 2) + '</b></div>').join('') + '<div class="row"><div class="x"><b>รวมประมาณ</b></div><b>' + fmt(inc.total, 2) + '</b></div><div class="hint">ประมาณการเท่านั้น</div>'
+          : '<div class="hint">ยังไม่ได้ตั้งอัตรารายได้ ตั้งได้ที่แท็บ ⚙️</div>') + '</div></div>';
+    }
+    if (tab === 'set') {
+      return tabs + head + '<div class="body compact"><div class="two">' + inp('t-ptsold', 'เป้ายอดขาย', (mo.targets || {}).ptsold) + inp('t-ptcond', 'เป้าชม.สอน', (mo.targets || {}).ptcond) + inp('t-classtotal', 'เป้าคลาส', (mo.targets || {}).classtotal) + '</div>' +
+        '<div class="two">' + inp('bgCon', 'Con BG', b.bgCon, 'text') + inp('bgSold', 'Sold BG', b.bgSold, 'text') + '</div>' +
+        '<details><summary>ยอดยกมา (ปรับยอดให้ตรง)</summary><div class="two">' +
+        inp('o-con', 'Con', off.con) + inp('o-fivestar', '5ST', off.fivestar) + inp('o-ra', 'RA', off.ra) + inp('o-sold', 'ขาย', off.sold) + inp('o-comm', 'คอม', off.comm) + '</div><div class="two">' +
+        CLASSES.map(k => inp('o-cls-' + k, k, (off.cls || {})[k])).join('') + '</div><div class="two">' + [0, 1, 2].map(i => inp('o-bf-' + i, 'BF' + (i + 1), (off.bf || [])[i])).join('') + [0, 1].map(i => inp('o-bs-' + i, 'BS' + (i + 1), (off.bs || [])[i])).join('') + '</div></details>' +
+        '<div class="btns"><button class="btn y" data-r="psave">💾 บันทึกเดือนนี้</button></div></div></div>';
+    }
+    if (tab === 'cfg') {
+      return tabs + '<div class="card"><div class="body compact"><div class="two">' + inp('r-pt', 'PT/ชม.', PAY.rate.pt) + inp('r-fivestar', '5ST/ชม.', PAY.rate.fivestar) + inp('r-bf3', 'BF3/ชม.', PAY.rate.bf3) + '</div>' +
+        '<div class="two">' + inp('r-classTarget', 'คลาสขั้นต่ำ', PAY.classTarget) + inp('r-classAdj', '± ต่อคลาส', PAY.classAdj) + '</div><div class="two">' +
+        ['10', '20', '30', '50', '75', '100'].map(h => inp('c-' + h, 'คอม ' + h, (PAY.commission || {})[h])).join('') + '</div>' +
+        '<div class="btns"><button class="btn y" data-r="paysave">💾 บันทึกอัตรา</button></div>' +
+        '<details><summary>⬇ นำเข้าจาก Fluke Tracker</summary><textarea class="in out" id="p-import" rows="2" placeholder="วางข้อมูลสำรองที่นี่"></textarea><div class="btns"><button class="btn b" data-r="pimport">ตรวจและนำเข้า</button></div></details></div></div>';
+    }
+    return tabs + head + '<div class="body">' + (tg.inherited ? '<div class="hint">⚠️ ยังไม่ได้ตั้งเป้าเดือนนี้ ใช้เป้าของ ' + esc(tg.inherited) + ' ไปก่อน · ตั้งได้ที่แท็บ 🎯</div>' : '') +
       bar('💰 ยอดขาย PT', t.sold, tg.ptsold, 'บาท', true, current) +
-      bar('🏋️ ชั่วโมงสอน (Con)', t.con, tg.ptcond, 'ชม.', false, current) +
+      bar('🏋️ ชั่วโมงสอน', t.con, tg.ptcond, 'ชม.', false, current) +
       bar('🎵 คลาส', ct, tg.classtotal, 'คลาส', false, current) +
-      '<div class="minis">' + [['RA', t.ra], ['5ST', t.fivestar], ['BF', t.bf.join('/')], ['BS', t.bs.join('/')], ['BP', t.cls.BP || 0], ['LMP', t.cls.LMP || 0], ['RPM', t.cls.RPM || 0], ['EM', t.cls.EM || 0]]
-        .map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>' +
-      '<div class="hint">รายงานในออฟฟิศ ' + base.days + ' วัน' + (Object.keys(off).length ? ' + ยอดยกมาจากแอปเดิม' : '') + '</div></div></div>' +
-      (hasPay ? '<div class="card"><h3><span>💵 ประมาณรายได้</span><b>' + fmt(inc.total, 2) + '</b></h3><div class="body">' +
-        [['ค่าคอมขาย', inc.comm], ['ค่าสอน PT', inc.pt], ['5ST', inc.fivestar], ['BF3', inc.bf3], ['คลาส ' + (ct - (PAY.classTarget || 0) >= 0 ? 'เกิน' : 'ขาด') + 'เป้า ' + Math.abs(ct - (PAY.classTarget || 0)), inc.cls]]
-          .map(([k, v]) => '<div class="row"><div class="x">' + k + '</div><b>' + fmt(v, 2) + '</b></div>').join('') + '<div class="hint">ประมาณการเท่านั้น</div></div></div>'
-        : '<div class="card"><div class="body hint">💵 ยังไม่ได้ตั้งอัตรารายได้ ตั้งได้ในหัวข้อ "ตั้งค่า" ด้านล่าง</div></div>') +
-      (alerts ? alerts : '') +
-      '<div class="card"><h3><span>🎯 เป้าและ BG เดือนนี้</span></h3><div class="body"><div class="two">' + inp('t-ptsold', 'เป้ายอดขาย (บาท)', (mo.targets || {}).ptsold) + inp('t-ptcond', 'เป้าชั่วโมงสอน', (mo.targets || {}).ptcond) + inp('t-classtotal', 'เป้าคลาส', (mo.targets || {}).classtotal) + '</div>' +
-      '<div class="two">' + inp('bgCon', 'Con BG (ในฟอร์ม Fluke)', b.bgCon, 'text') + inp('bgSold', 'Sold BG', b.bgSold, 'text') + '</div>' +
-      '<details><summary>ยอดยกมา (ปรับยอดให้ตรง)</summary><div class="hint">บวกเพิ่มจากรายงานรายวัน ใช้กับยอดที่เกิดก่อนเริ่มใช้ออฟฟิศ</div><div class="two">' +
-      inp('o-con', 'Con', off.con) + inp('o-fivestar', '5ST', off.fivestar) + inp('o-ra', 'RA', off.ra) + '</div><div class="two">' + inp('o-sold', 'ยอดขาย', off.sold) + inp('o-comm', 'ค่าคอม', off.comm) + '</div><div class="two">' +
-      CLASSES.map(k => inp('o-cls-' + k, k, (off.cls || {})[k])).join('') + '</div><div class="two">' + [0, 1, 2].map(i => inp('o-bf-' + i, 'BF' + (i + 1), (off.bf || [])[i])).join('') + [0, 1].map(i => inp('o-bs-' + i, 'BS' + (i + 1), (off.bs || [])[i])).join('') + '</div></details>' +
-      '<div class="btns"><button class="btn y" data-r="psave">💾 บันทึกเดือนนี้</button></div></div></div>' +
-      '<div class="card"><h3><span>⬇ ย้ายข้อมูลจาก Fluke Tracker</span></h3><div class="body"><div class="hint">เปิด Fluke Tracker → แท็บ สำรอง → คัดลอก แล้ววางที่นี่ (ยอดรายเดือน + ชั่วโมงลูกค้า)</div>' +
-      '<textarea class="in out" id="p-import" rows="3" placeholder="วางข้อมูลสำรองที่นี่"></textarea><div class="btns"><button class="btn b" data-r="pimport">ตรวจและนำเข้า</button></div></div></div>' +
-      '<details class="card"><summary>⚙️ ตั้งค่าอัตรารายได้</summary><div class="body"><div class="two">' + inp('r-pt', 'PT ต่อ ชม.', PAY.rate.pt) + inp('r-fivestar', '5ST ต่อ ชม.', PAY.rate.fivestar) + inp('r-bf3', 'BF3 ต่อ ชม.', PAY.rate.bf3) + '</div>' +
-      '<div class="two">' + inp('r-classTarget', 'คลาสขั้นต่ำ', PAY.classTarget) + inp('r-classAdj', '± ต่อคลาส', PAY.classAdj) + '</div><div class="two">' +
-      ['10', '20', '30', '50', '75', '100'].map(h => inp('c-' + h, 'คอม ' + h + ' ชม.', (PAY.commission || {})[h])).join('') + '</div>' +
-      '<div class="btns"><button class="btn y" data-r="paysave">💾 บันทึกอัตรา</button></div></div></details>';
+      '<div class="minis">' + [['RA', t.ra], ['5ST', t.fivestar], ['BF', t.bf.join('/')], ['BS', t.bs.join('/')]].map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>' +
+      (hasPay ? '<div class="hint">💵 รายได้ประมาณ ' + fmt(inc.total, 0) + ' บาท' + (alerts ? ' · ⚠️ ลูกค้าใกล้หมด ' + alerts.n + ' (แท็บ ⚠️)' : '') + '</div>' : '') + '</div></div>';
   }
 
   function readMonthForm() {

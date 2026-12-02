@@ -107,3 +107,65 @@ details.card > summary, .card details > summary { cursor: pointer; padding: 6px 
 #moved { flex: none; background: var(--gold); border-bottom: 3px solid var(--ink); padding: 8px 12px; display: grid; gap: 6px; font-size: 13px; }
 #moved b { font-size: 15px; }
 #moved a.btn { text-decoration: none; color: #fff; display: block; }
+
+/* ===== one-screen layout ===== */
+#app { height: 100%; overflow: hidden; }
+#scene { overflow: hidden; transition: height .25s; }
+#stage { position: relative; will-change: transform; }
+#scene.strip { height: clamp(72px, 13vh, 104px); cursor: pointer; }
+#scene.strip::after { content: '🏢 แตะเพื่อดูห้อง'; position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #fff; background: #0008; border-radius: 3px; padding: 1px 6px; pointer-events: none; }
+#panel { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px 8px; }
+.bubble { flex: none; max-height: 30vh; overflow-y: auto; min-height: 0; padding: 6px 9px; }
+#view { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; margin-top: 8px; }
+#view > .card { margin-bottom: 8px; flex: none; }
+.row { padding: 5px 8px; }
+.card h3 { padding: 4px 8px; }
+.card .body { padding: 6px 8px; }
+.body.compact label.f { margin: 5px 0 2px; font-size: 12px; }
+.body.compact .in, .compact .in { padding: 5px 7px; }
+.body.compact .seg button { padding: 4px 3px; }
+.btns { margin-top: 6px; }
+.btn.sm { flex: none; padding: 4px 8px; font-size: 13px; box-shadow: 0 2px 0 var(--ink); }
+.btn.on { background: var(--gold); }
+.btn.big { width: 100%; padding: 11px 6px; margin-top: 8px; font-size: 15px; }
+.tabs { margin-bottom: 6px; }
+.tabs button { padding: 4px 2px; font-size: 12px; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 3px; font-size: 13px; font-weight: 700; }
+.pager .ic[disabled] { opacity: .25; }
+.rhead { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex: none; }
+.rhead .in { flex: 1; padding: 4px 6px; font-size: 14px; }
+.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; margin-bottom: 6px; flex: none; }
+.steps button { background: #fff; border: 2px solid var(--ink); border-radius: 4px; font-size: 11px; padding: 4px 0; cursor: pointer; white-space: nowrap; font-weight: 600; }
+.steps button.done { background: #d9f0d4; }
+.steps button.on { background: var(--gold); }
+.wbody { flex: 1 0 auto; }
+.wiz { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; flex: none; }
+.wiz > * { flex: 1; }
+.steppers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.steppers .row { padding: 3px 0; border-bottom: 0; }
+.chip { padding: 4px 7px; font-size: 13px; }
+.chips { gap: 5px; }
+.month { padding: 4px 6px; gap: 2px; }
+.month .d { aspect-ratio: auto; height: 2.15em; font-size: 12px; padding-top: 0; }
+.month .d .dots { bottom: 1px; }
+.kpi { padding: 3px 0 5px; }
+.minis { margin-top: 5px; }
+#nav { padding-top: 4px; }
+
+#scene:not(.strip) #stage { width: min(100%, calc(38vh * 232 / 176)); margin: 0 auto; }
+/* tight: short screens */
+#app.tight .bubble { max-height: 22vh; font-size: 14px; }
+#app.tight .hint { display: none; }
+#app.tight .chip { padding: 3px 6px; font-size: 12px; }
+#app.tight .card h3 { font-size: 13px; padding: 3px 8px; }
+#app.tight .row { padding: 3px 8px; }
+#app.tight #nav button { font-size: 9px; }
+#app.tight #nav button i { font-size: 15px; }
+#app.tight .bubble { max-height: 18vh; padding: 4px 8px; }
+#app.tight #view { margin-top: 5px; }
+#app.tight #view > .card { margin-bottom: 5px; }
+#app.tight .steps button, #app.tight .tabs button { padding: 2px 0; }
+#app.tight .btn { padding: 5px 6px; }
+#app.tight .btn.big { padding: 8px 6px; margin-top: 5px; }
+#app.tight .card .body { padding: 4px 8px; }
+#app.tight .chips { gap: 4px; }
