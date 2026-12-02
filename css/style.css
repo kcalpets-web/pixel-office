@@ -169,3 +169,31 @@ details.card > summary, .card details > summary { cursor: pointer; padding: 6px 
 #app.tight .btn.big { padding: 8px 6px; margin-top: 5px; }
 #app.tight .card .body { padding: 4px 8px; }
 #app.tight .chips { gap: 4px; }
+
+/* money (ออมสิน) */
+.who.accountant { color: #2c8a7d; }
+.tot { flex: none !important; align-self: center; font-size: 14px; white-space: nowrap; }
+.cats { margin-top: 6px; }
+.cats .chip { font-size: 12px; padding: 3px 6px; }
+.cats .chip.on { background: #cdeee8; border-color: #2c8a7d; }
+.kbar.m i { background: #3fb0a0; } .kbar.over i { background: var(--red); }
+.neg { color: var(--red); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+.card.fill > .kpi { padding-left: 8px; padding-right: 8px; }
+
+/* drawer + folds */
+#drawer { position: absolute; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 40; padding: 0 8px; }
+#drawer[hidden] { display: none; }
+#app { position: relative; }
+.dgrid { background: var(--ink); border: 3px solid #000; border-radius: 6px 6px 0 0; padding: 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; box-shadow: 0 -4px 0 #0004; animation: up .15s ease-out; }
+@keyframes up { from { transform: translateY(16px); opacity: .5; } to { transform: none; opacity: 1; } }
+.dgrid button { background: var(--paper); border: 2px solid #000; border-radius: 4px; font-size: 12px; padding: 6px 0; display: flex; flex-direction: column; align-items: center; font-weight: 600; cursor: pointer; }
+.dgrid button i { font-style: normal; font-size: 20px; }
+.dgrid button.on { background: var(--gold); }
+#nav button { font-size: 12px; padding: 4px 0; }
+#nav button i { font-size: 20px; }
+details.fold { margin-top: 6px; }
+details.fold > summary, .fold-btn { cursor: pointer; font-size: 13px; font-weight: 700; color: #6b5f73; padding: 4px 0; list-style: none; }
+.fold-btn { background: none; border: 0; width: 100%; text-align: left; margin-top: 4px; }
+details.fold > summary::after { content: ' ▾'; } details.fold[open] > summary::after { content: ' ▴'; }
+@media (prefers-reduced-motion: reduce) { .dgrid { animation: none; } }

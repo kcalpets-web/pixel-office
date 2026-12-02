@@ -31,14 +31,22 @@
     </div>
     <div id="view"></div>
   </div>
+  <div id="drawer" hidden>
+    <div class="dgrid">
+      <button data-v="add"><i>➕</i>เพิ่มนัด</button>
+      <button data-v="month"><i>📅</i>ปฏิทิน</button>
+      <button data-v="remind"><i>🔔</i>เตือน</button>
+      <button data-v="goal"><i>📈</i>เป้า</button>
+      <button data-v="clients"><i>👥</i>ลูกค้า</button>
+      <button data-v="backup"><i>🗄️</i>สำรอง</button>
+      <button data-v="settings"><i>🚪</i>ตั้งค่า</button>
+    </div>
+  </div>
   <nav id="nav">
-    <button data-v="today"><i>📋</i>วันนี้</button>
-    <button data-v="add"><i>➕</i>เพิ่ม</button>
-    <button data-v="month"><i>📅</i>ปฏิทิน</button>
-    <button data-v="backup"><i>🗄️</i>สำรอง</button>
+    <button data-v="today"><i>🏢</i>วันนี้</button>
     <button data-v="report"><i>📊</i>รายงาน</button>
-    <button data-v="remind"><i>🔔</i>เตือน</button>
-    <button data-v="settings"><i>🚪</i>ตั้งค่า</button>
+    <button data-v="money"><i>💰</i>บัญชี</button>
+    <button data-v="more"><i>☰</i>เพิ่มเติม</button>
   </nav>
 </div>
 <input type="file" id="file" accept=".xlsx,.xls" hidden>
@@ -52,6 +60,7 @@
 <script src="js/ui.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/report.js"></script>
+<script src="js/money.js"></script>
 <script src="js/app.js"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');</script>
 </body>

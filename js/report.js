@@ -265,10 +265,9 @@
 
   const STEPS = [['today', '🏋️ PT'], ['cls', '🎵 คลาส'], ['extra', '💰 ขาย'], ['tmr', '📅 พรุ่งนี้'], ['send', '📨 ส่ง']];
   function view() {
-    const head = '<div class="rhead"><input class="in" type="date" id="r-date" value="' + date + '"><button class="btn sm" data-r="prefill" title="ดึงจากปฏิทิน">📅 ดึง</button>' +
-      '<button class="btn sm' + (tab === 'goal' ? ' on' : '') + '" data-r="tab" data-v="goal">📈 เป้า</button><button class="btn sm' + (tab === 'clients' ? ' on' : '') + '" data-r="tab" data-v="clients">👥</button></div>';
-    if (tab === 'goal') return head + Progress.view({ date, today: S.today }, esc, alertsCard(), UI.get('goal', 'sum'));
-    if (tab === 'clients') return head + clientsView();
+    const head = '<div class="rhead"><input class="in" type="date" id="r-date" value="' + date + '"><button class="btn sm" data-r="prefill" title="ดึงจากปฏิทิน">📅 ดึงนัด</button></div>';
+    if (tab === 'goal') return Progress.view({ date, today: S.today }, esc, alertsCard(), UI.get('goal', 'sum'));
+    if (tab === 'clients') return clientsView();
     const si = Math.max(0, STEPS.findIndex(x => x[0] === tab));
     const steps = '<div class="steps">' + STEPS.map(([k, l], i) => '<button data-r="tab" data-v="' + k + '" class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + l + '</button>').join('') + '</div>';
     let body = '';
@@ -543,6 +542,7 @@
       } catch (e) { return null; } },
     view, clientsView, onClick, onInput, autoPrefill, clientRows,
     open(t) { if (t) tab = t; },
+    get tab() { return tab; },
     get hasClients() { return REF.list.length > 0; },
   };
 })(window);

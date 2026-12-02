@@ -9,7 +9,7 @@
   const nm = id => Store.name(id, IO.STAFF[id].name);
   const today = () => T.iso(new Date());
   // speech endings per staff member
-  const END = { secretary: 'ค่ะ', archivist: 'ครับ', notifier: 'จ้า', reporter: 'ครับ' };
+  const END = { secretary: 'ค่ะ', archivist: 'ครับ', notifier: 'จ้า', reporter: 'ครับ', accountant: 'ค่ะ' };
 
   // ================= agents =================
   const A = {};
@@ -145,6 +145,7 @@
     if (id === 'secretary') return show('add');
     if (id === 'archivist') return show('backup');
     if (id === 'notifier') { show('today'); return summary(); }
+    if (id === 'accountant') { show('money'); return say('accountant', 'จดรายจ่ายได้เลยค่ะ 💰'); }
     if (id === 'reporter') { Report.open('today'); show('report'); return say('reporter', 'เช็กอินงานวันนี้ได้เลยครับ แตะชื่อลูกค้าหรือคลาสที่สอน 📊'); }
     const o = hitObject(x, y);
     if (o === 'calendar') return show('month');
@@ -162,7 +163,7 @@
     speaker = id;
     const who = $('#who');
     who.className = 'who ' + id;
-    who.textContent = { secretary: '👩‍💼 ', archivist: '🤓 ', notifier: '🧡 ', reporter: '📊 ' }[id] + nm(id) + ' · ' + IO.STAFF[id].role;
+    who.textContent = { secretary: '👩‍💼 ', archivist: '🤓 ', notifier: '🧡 ', reporter: '📊 ', accountant: '💰 ' }[id] + nm(id) + ' · ' + IO.STAFF[id].role;
     $('#say').innerHTML = html;
     Object.values(A).forEach(a => { a.talk = false; });
     A[id].talk = true;
@@ -332,6 +333,8 @@
       sum['!cols'] = [{ wch: 20 }, { wch: 24 }];
       XLSX.utils.book_append_sheet(wb, sum, 'สรุป');
       const cr = Report.clientRows();
+      const mr = Money.sheetRows();
+      if (mr.length) { const ms = XLSX.utils.json_to_sheet(mr); ms['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 24 }, { wch: 10 }]; XLSX.utils.book_append_sheet(wb, ms, 'รายจ่าย'); }
       if (cr.length) { const cs = XLSX.utils.json_to_sheet(cr); cs['!cols'] = [{ wch: 18 }, { wch: 14 }, { wch: 10 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, cs, 'ลูกค้า'); }
       const name = 'pixel-office-backup-' + today() + '.xlsx';
       if (Platform.dl) {
@@ -435,9 +438,9 @@
       '<label class="f">ประเภท</label><div class="seg" id="f-kind"><button data-k="meet" class="' + (d.kind === 'meet' ? 'on' : '') + '">📅 นัดหมาย</button><button data-k="due" class="' + (d.kind === 'due' ? 'on' : '') + '">⏰ เดดไลน์</button></div>' +
       '<div class="two"><div><label class="f">วันที่</label><input class="in" type="date" id="f-date" value="' + d.date + '"></div>' +
       '<div><label class="f">เวลา (เว้นว่าง = ทั้งวัน)</label><input class="in" type="time" id="f-time" value="' + d.time + '"></div></div>' +
-      '<label class="f">เตือนล่วงหน้า (เลือกได้หลายอัน)</label><div class="seg" id="f-rem">' +
+      '<details class="fold"><summary>⚙️ เตือนล่วงหน้า · รายละเอียด</summary><label class="f">เตือนล่วงหน้า</label><div class="seg" id="f-rem">' +
       REMINDS.map(([m, l]) => '<button data-m="' + m + '" class="' + (d.remind.includes(m) ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
-      '<label class="f">รายละเอียด</label><input class="in" id="f-note" maxlength="500" value="' + esc(d.note) + '">' +
+      '<label class="f">รายละเอียด</label><input class="in" id="f-note" maxlength="500" value="' + esc(d.note) + '"></details>' +
       '<div class="btns"><button class="btn y" data-act="submit">📨 ส่งให้' + esc(nm('secretary')) + '</button>' + (d.id ? '<button class="btn" data-act="cancel">ยกเลิก</button>' : '') + '</div>' +
       '<input type="hidden" id="f-id" value="' + (d.id || '') + '"></div></div>';
   };
@@ -500,7 +503,7 @@
       '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>';
   };
   V.settingsRest = (arg, tab) => {
-    if (tab === 'data') return '<div class="card"><h3><span>🧹 ข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
+    if (tab === 'data') return V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
       '<div class="btns"><button class="btn n" data-act="reset">ล้างข้อมูลทั้งหมด</button></div></div></div>';
     return '' +
       '<div class="card"><div class="body compact">' +
@@ -508,12 +511,17 @@
       '<div class="btns"><button class="btn y" data-act="names">💾 บันทึกชื่อ</button></div></div></div>';
   };
 
+  V.money = () => Money.view();
   V.report = () => Report.view();
   V.clients = () => Report.clientsView();
 
   function show(v, arg) {
     current = v; currentArg = arg;
-    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    const main = v === 'report' && ['goal', 'clients'].includes(Report.tab) ? Report.tab : v;
+    const inNav = ['today', 'report', 'money'].includes(main);
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === main || (!inNav && b.dataset.v === 'more')));
+    document.querySelectorAll('#drawer button').forEach(b => b.classList.toggle('on', b.dataset.v === main));
+    closeDrawer();
     $('#scene').classList.toggle('strip', v !== 'today');
     const el = $('#view');
     const render = () => { el.innerHTML = V[v](arg); };
@@ -626,11 +634,20 @@
     }
   });
   $('#view').addEventListener('click', ev => Report.onClick(ev));
+  $('#view').addEventListener('click', ev => Money.onClick(ev));
+  $('#view').addEventListener('change', ev => Money.onInput(ev));
+  $('#view').addEventListener('keydown', ev => Money.onInput(ev));
   $('#view').addEventListener('change', ev => Report.onInput(ev));
   $('#view').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'q') { ev.preventDefault(); $('[data-act="parse"]').click(); } });
 
-  document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
+  // ---------- nav + drawer ----------
+  const drawer = $('#drawer');
+  function closeDrawer() { drawer.hidden = true; }
+  document.addEventListener('click', ev => { if (!drawer.hidden && !ev.target.closest('#drawer') && !ev.target.closest('[data-v="more"]')) closeDrawer(); });
+  document.querySelectorAll('#nav button, #drawer button').forEach(b => b.addEventListener('click', () => {
     const v = b.dataset.v;
+    if (v === 'more') { drawer.hidden = !drawer.hidden; return; }
+    if (v === 'goal' || v === 'clients') { Report.open(v); show('report'); return say('reporter', v === 'goal' ? 'เป้าเดือนนี้ครับ 📈' : 'รายชื่อลูกค้าและชั่วโมงคงเหลือครับ 👥'); }
     if (v === 'report') { Report.open('today'); Report.autoPrefill(); }
     show(v);
     const hi = {
@@ -639,6 +656,7 @@
       backup: ['archivist', 'ตู้เอกสารพร้อมครับ จะสำรองหรือนำเข้าไฟล์ Excel ดีครับ? 📁'],
       remind: ['notifier', 'ตั้งเวลาเตือนได้ที่นี่เลยจ้า 🔔'],
       settings: ['secretary', 'ตั้งค่าการเชื่อม Google และชื่อพนักงานได้ที่นี่ค่ะ'],
+      money: ['accountant', 'วันนี้ใช้จ่ายอะไรไปบ้างคะ? จดได้เลยค่ะ 💰'],
       report: ['reporter', 'เช็กอินงานวันนี้ได้เลยครับ 📊 เสร็จแล้วไปที่ “สรุป/ส่ง”'],
     }[v];
     if (hi) say(hi[0], hi[1]); else summary();
@@ -662,12 +680,15 @@
     if (Platform.mcp) { GCalMCP.attach(Platform.mcp); Object.assign(GCal, GCalMCP); }
     if (Platform.db) await Store.attachDb(Platform.db);
     await Report.init({ say, job, show, refresh, esc, YES, nm }, Platform.db);
+    const recur = await Money.init({ say, show, refresh, esc, YES }, Platform.db);
     tickClock(); show(current, currentArg);
+    if (recur && recur.length) say('accountant', 'ถึงกำหนดรายจ่ายประจำ จดให้แล้วค่ะ: ' + recur.map(r => esc(r.name)).join(', '));
+    if (Money.pending) await Money.ask();
     summary();
     if (GCal.connected()) { await pullGoogle(); refresh(); summary(); }
   })();
   // re-render today list at midnight / when returning to the app
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(); refresh(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickClock(); refresh(); if (Money.pending) Money.ask(); } });
 
   // test hook
   window.__po = { A, say, show, job, goTo, goHome, Store, saveFlow, exportXlsx, Report };

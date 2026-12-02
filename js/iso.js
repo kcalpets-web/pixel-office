@@ -173,6 +173,7 @@
     secretary: { name: 'กฐิน', role: 'เลขา', look: { hair: '#5b3a2c', hair2: '#7d5440', top: '#4b6fa8', top2: '#38568a', bun: 1, badge: 1 } },
     archivist: { name: 'มะยม', role: 'ฝ่ายเอกสาร', look: { hair: '#2e2a3a', hair2: '#4a4560', top: '#5fae5a', top2: '#3f8a45', glasses: 1, short: 1, legs: '#4a4c66' } },
     notifier:  { name: 'เป็นสุข', role: 'ฝ่ายแจ้งเตือน', look: { hair: '#c96a3a', hair2: '#e08a55', top: '#f2a03d', top2: '#d0802a', short: 1, legs: '#4a4c66' } },
+    accountant: { name: 'ออมสิน', role: 'ฝ่ายบัญชี', look: { hair: '#e9a7b8', hair2: '#f6c6d2', top: '#3fb0a0', top2: '#2c8a7d', bun: 1, legs: '#4a4c66' } },
     reporter:  { name: 'บังเอิญ', role: 'ฝ่ายรายงาน', look: { hair: '#1f1b2b', hair2: '#3b3550', top: '#9b6fd1', top2: '#7a52b0', glasses: 1, legs: '#4a4c66' } },
   };
 
@@ -182,6 +183,7 @@
     archivist: { x: 6.4, y: 1.7, w: 1.8, d: 0.9, seat: [7.3, 1.2] },
     notifier:  { x: 0.8, y: 6.2, w: 1.8, d: 0.9, seat: [1.7, 5.65] },
     reporter:  { x: 6.0, y: 5.0, w: 1.8, d: 0.9, seat: [6.9, 4.45] },
+    accountant: { x: 6.9, y: 6.95, w: 1.6, d: 0.85, seat: [7.7, 6.42], piggy: 1 },
   };
 
   // where agents walk to for each job
@@ -325,6 +327,13 @@
         // papers / mug
         box(g, d.x + d.w - 0.55, d.y + 0.35, 1.1, 0.4, 0.35, 0.05, { t: C.paper, l: C.paper, r: C.pot2 });
         box(g, d.x + d.w - 0.3, d.y + 0.1, 1.1, 0.18, 0.18, 0.25, { t: '#6b4228', l: C.paper, r: C.pot2 });
+        if (d.piggy) {   // pink piggy bank
+          const pk = { t: '#f7b6c8', l: '#ef93ad', r: '#d97391' };
+          box(g, d.x + 1.05, d.y + 0.5, 1.1, 0.42, 0.3, 0.3, pk);
+          box(g, d.x + 1.47, d.y + 0.58, 1.18, 0.07, 0.14, 0.12, { t: '#ef93ad', l: '#d97391', r: '#c45f7e' });
+          box(g, d.x + 1.15, d.y + 0.55, 1.4, 0.08, 0.08, 0.06, pk);
+          box(g, d.x + 1.17, d.y + 0.62, 1.4, 0.14, 0.03, 0.005, { t: C.ol, l: C.ol, r: C.ol }, false);
+        }
       });
     });
     return L;

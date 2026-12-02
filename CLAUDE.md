@@ -1,14 +1,15 @@
 # Pixel Office — คู่มือสำหรับ Claude Code
 
-เว็บแอปมือถือ (แนวตั้ง) ออฟฟิศพิกเซล 2.5D มีพนักงาน AI 3 คน:
+เว็บแอปมือถือ (แนวตั้ง) ออฟฟิศพิกเซล 2.5D มีพนักงาน AI 5 คน · แถบล่าง 4 ปุ่ม + ลิ้นชัก ☰:
 - **กฐิน** (เลขา) นัดหมาย/เดดไลน์ → Google Calendar
 - **มะยม** (ฝ่ายเอกสาร) สำรอง/นำเข้า Excel (.xlsx)
 - **เป็นสุข** (ฝ่ายแจ้งเตือน) สรุปงาน + นัด "☀️ สรุปงานวันนี้" ทุกเช้าใน Google Calendar
 - **บังเอิญ** (ฝ่ายรายงาน) เช็กอิน PT/คลาส/BF-BS/ยอดขาย → ฟอร์ม Fluke → db `reports/<YYYY-MM-DD>` → หักชั่วโมงลูกค้า + ลงปฏิทิน (ถามยืนยันก่อน)
+- **ออมสิน** (ฝ่ายบัญชี) `js/money.js` ถามรายจ่ายทุกครั้งที่เปิดแอป (จนจด/ไม่ได้ใช้/ข้าม) · db `money/<YYYY-MM>` + `office/money` (งบ, รายจ่ายประจำ)
   · 📈 เป้า (`js/progress.js`, แทน Fluke Tracker เดิม): MTD = `office/months[m].offset` + ผลรวมรายงานของเดือน · เป้า/BG ต่อเดือนใน `office/months` · อัตรารายได้ใน `office/pay`
 
 ## 2 โหมด
-- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/clients`, `office/months`, `office/pay`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads`
+- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/clients`, `office/months`, `office/pay`, `office/money`, `money/*`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads`
 - **GitHub Pages:** localStorage + Google sign-in ด้วย Client ID ของผู้ใช้ (บังเอิญใช้ได้แบบในเครื่องเท่านั้น)
 
 ## กฎ
@@ -31,6 +32,7 @@ js/gcal-mcp.js Google Calendar ผ่าน connector ของ claude.ai
 js/ui.js       หน้าจอเดียว: UI.list (แบ่งหน้าอัตโนมัติ) · UI.tabs · UI.fit
 js/progress.js บังเอิญ: ยอดเดือน/เป้า/รายได้/นำเข้า Fluke Tracker
 js/report.js   บังเอิญ: เช็กอิน/Fluke/ลูกค้า/ส่งรายงาน
+js/money.js    ออมสิน: รายจ่าย/งบ/รายจ่ายประจำ
 js/app.js    เดิน/คำพูด/หน้าต่างๆ · hook ทดสอบ window.__po
 vendor/xlsx.full.min.js  SheetJS 0.18.5 (Apache-2.0)
 ```
