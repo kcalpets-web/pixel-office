@@ -320,7 +320,7 @@
   // ---------- send + follow-up ----------
   async function sendFlow() {
     const job = api.job, say = api.say;
-    return job('reporter', 'door', async () => {
+    return job('reporter', 'board', async () => {
       const n = nums();
       let v = await say('reporter', 'ส่งรายงานวันที่ <b>' + ddmmyy() + '</b> นะครับ<br>สอน ' + n.con + ' · RA ' + n.ra + ' · ขาย ' + fmt(n.sold) + ' บาท · นัดพรุ่งนี้ ' + n.bk, api.YES);
       if (v !== 'yes') return say('reporter', 'ยังไม่ส่งครับ');
@@ -509,6 +509,10 @@
   global.Report = {
     async init(a, theDb) { api = a; db = theDb || null; await loadRef(); await Progress.init(db); load(); },
     alerts,
+    kpi() {
+      try { const m = date.slice(0, 7), t = mtd(), tg = Progress.targets(m);
+        return [tg.ptsold ? t.sold / tg.ptsold : 0, tg.ptcond ? t.con / tg.ptcond : 0, tg.classtotal ? Progress.classTotal(t) / tg.classtotal : 0].map(v => Math.round(v * 20) / 20);
+      } catch (e) { return null; } },
     view, clientsView, onClick, onInput, autoPrefill, clientRows,
     open(t) { if (t) tab = t; },
     get hasClients() { return REF.list.length > 0; },

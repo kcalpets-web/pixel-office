@@ -19,10 +19,10 @@
   });
 
   const ROUTES = {
-    secretary: { calendar: [[0.7, 2.75], [0.7, 3.55]], door: [[0.7, 2.75], [0.7, 1.7]] },
-    archivist: { cabinet: [[5.95, 1.2], [5.95, 0.95]] },
-    notifier: { clock: [[1.6, 4.45], [4.5, 4.45], [4.5, 0.75]] },
-    reporter: { door: [[4.5, 4.3], [4.5, 1.1], [0.7, 1.1], [0.7, 1.7]] },
+    secretary: { calendar: [[3.6, 3.0], [0.7, 3.0], [0.7, 3.55]], door: [[3.6, 3.0], [0.7, 3.0], [0.7, 1.7]] },
+    archivist: { cabinet: [[7.9, 1.2], [7.9, 0.95]] },
+    notifier: { clock: [[1.7, 5.4], [5.0, 5.4], [5.0, 2.5], [4.6, 2.5], [4.6, 0.8], [4.25, 0.8]] },
+    reporter: { door: [[6.9, 3.4], [5.9, 3.4], [5.9, 1.0], [0.7, 1.0], [0.7, 1.7]], board: [[6.9, 3.4], [5.9, 3.4], [5.9, 0.8]] },
   };
   const SPEED = 2.4; // tiles per second
 
@@ -86,7 +86,7 @@
     step(dt);
     if (acc >= 1 / 24) {               // pixel animation doesn't need 60fps
       acc = 0;
-      IO.drawScene(g, { t: now, now: new Date(), agents: A });
+      IO.drawScene(g, { t: now, now: new Date(), agents: A, kpi: Report.kpi ? Report.kpi() : null });
       Object.keys(A).forEach(id => {
         const [x, y] = IO.headPos(id, A[id]);
         const el = tagEls[id];
@@ -138,6 +138,7 @@
     const o = hitObject(x, y);
     if (o === 'calendar') return show('month');
     if (o === 'cabinet') return show('backup');
+    if (o === 'board') { Report.open('goal'); show('report'); return say('reporter', 'กระดานเป้าเดือนนี้ครับ 📈'); }
     if (o === 'clock') return show('remind');
     if (o === 'door') return show('settings');
     if (o === 'window') return say('notifier', 'อากาศดีนะวันนี้ พักสายตาบ้างนะ' + END.notifier + ' 🌤️');

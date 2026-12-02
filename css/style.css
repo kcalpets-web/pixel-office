@@ -9,7 +9,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 #app { max-width: 480px; margin: 0 auto; height: 100%; display: flex; flex-direction: column; background: var(--panel); }
 #scene { position: relative; background: var(--bg); flex: none; }
-#cv { width: 100%; aspect-ratio: 180 / 150; display: block; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; }
+#cv { width: 100%; aspect-ratio: 232 / 176; display: block; image-rendering: pixelated; touch-action: manipulation; cursor: pointer; }
 #tags { position: absolute; inset: 0; pointer-events: none; }
 .tag { position: absolute; transform: translate(-50%, -100%); font-size: 11px; line-height: 1.35; background: #fff; border: 2px solid var(--ink); border-radius: 3px; padding: 0 5px; white-space: nowrap; font-weight: 600; }
 .tag.on { background: var(--gold); }

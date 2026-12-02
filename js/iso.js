@@ -3,10 +3,10 @@
 (function (global) {
   'use strict';
 
-  const W = 180, H = 150;
-  const N = 7;                 // room is N x N tiles
+  const W = 232, H = 176;
+  const N = 9;                 // room is N x N tiles
   const TW = 24, TH = 12, ZU = 10; // tile width/height, px per height unit
-  const OX = W / 2, OY = 52;   // screen position of the back corner (0,0,0)
+  const OX = W / 2, OY = 58;   // screen position of the back corner (0,0,0)
 
   const C = {
     ol: '#2b2134', bg: '#2b2134',
@@ -178,15 +178,15 @@
 
   // desks: desk box, seat spot (feet, where the agent sits), facing down toward viewer
   const DESKS = {
-    secretary: { x: 2.4, y: 3.3, w: 2.0, d: 0.9, seat: [3.4, 2.75] },
-    archivist: { x: 4.6, y: 1.7, w: 1.8, d: 0.9, seat: [5.5, 1.2] },
-    notifier:  { x: 0.7, y: 5.2, w: 1.8, d: 0.9, seat: [1.6, 4.7] },
-    reporter:  { x: 4.3, y: 4.8, w: 1.8, d: 0.9, seat: [5.2, 4.3] },
+    secretary: { x: 2.6, y: 3.4, w: 2.0, d: 0.9, seat: [3.6, 2.85] },
+    archivist: { x: 6.4, y: 1.7, w: 1.8, d: 0.9, seat: [7.3, 1.2] },
+    notifier:  { x: 0.8, y: 6.2, w: 1.8, d: 0.9, seat: [1.7, 5.65] },
+    reporter:  { x: 6.0, y: 5.0, w: 1.8, d: 0.9, seat: [6.9, 4.45] },
   };
 
   // where agents walk to for each job
   const SPOTS = {
-    calendar: [0.7, 3.6], cabinet: [6.0, 0.9], door: [0.7, 1.6], cooler: [0.8, 6.3],
+    calendar: [0.7, 3.6], cabinet: [7.9, 0.95], door: [0.7, 1.6], board: [5.9, 0.75], cooler: [0.8, 8.3],
   };
 
   // ---------- scene ----------
@@ -221,6 +221,21 @@
     wallY(g, 1.35, 3.25, 3.2, 3.75, C.sky2);
     wallY(g, 2.25, 2.35, 1.95, 3.75, C.frame); wallY(g, 1.35, 3.25, 2.8, 2.9, C.frame);
     wallY(g, 3.9, 4.6, 3.0, 3.8, C.paper, C.ol);
+    // KPI board (reporter): three bars from this month's progress
+    wallY(g, 4.9, 6.9, 1.7, 3.8, C.wood3, C.ol);
+    wallY(g, 5.0, 6.8, 1.8, 3.7, C.paper);
+    wallY(g, 5.0, 6.8, 3.45, 3.7, '#9b6fd1');
+    const kpi = (kpiNow || [0.62, 0.45, 0.7]).map(v => Math.max(0.03, Math.min(1, v || 0)));
+    [C.gold, '#9b6fd1', C.green].forEach((col, i) => {
+      const x0 = 5.25 + i * 0.52;
+      wallY(g, x0, x0 + 0.36, 1.95, 1.95 + 1.35 * kpi[i], col, C.ol);
+    });
+    wallY(g, 5.0, 6.8, 3.0, 3.03, C.red);
+    // second window
+    wallY(g, 7.3, 8.6, 1.8, 3.9, C.frame, C.ol);
+    wallY(g, 7.45, 8.45, 1.95, 3.75, C.sky);
+    wallY(g, 7.45, 8.45, 3.2, 3.75, C.sky2);
+    wallY(g, 7.9, 8.0, 1.95, 3.75, C.frame);
     const hand = (frac, len, col) => {
       const a = frac * Math.PI * 2;
       line(g, P(4.25, 0, 3.4), P(4.25 + Math.sin(a) * len, 0, 3.4 + Math.cos(a) * len), col);
@@ -240,8 +255,11 @@
     }
     wallX(g, 5.0, 6.2, 2.2, 3.4, C.wallTop, C.ol); wallX(g, 5.15, 6.05, 2.35, 3.25, C.rug2);
     wallX(g, 5.15, 5.6, 2.35, 2.8, C.gold);
+    wallX(g, 7.0, 8.4, 2.0, 3.6, C.wallTop, C.ol); wallX(g, 7.15, 8.25, 2.15, 3.45, '#bfe3f2');
+    wallX(g, 7.15, 8.25, 2.15, 2.6, C.green3); wallX(g, 7.6, 8.0, 2.6, 3.0, C.green);
     // rug
-    floorQuad(g, 3.9, 3.8, 2.8, 2.6, C.rug); floorQuad(g, 4.1, 4.0, 2.4, 2.2, C.rug2);
+    floorQuad(g, 5.5, 4.0, 2.9, 2.6, C.rug); floorQuad(g, 5.7, 4.2, 2.5, 2.2, C.rug2);
+    floorQuad(g, 3.6, 6.9, 3.6, 2.0, '#e8c48f'); floorQuad(g, 3.75, 7.05, 3.3, 1.7, '#f3dcae');
   }
 
   // returns list of drawables with depth key
@@ -249,21 +267,21 @@
     const L = [];
     const add = (key, fn) => L.push({ key, fn });
     // filing cabinet against right wall
-    add(0.6 + 6.4, () => {
-      box(g, 5.3, 0.05, 0, 1.2, 0.55, 2.4, metal);
+    add(0.6 + 8.4, () => {
+      box(g, 7.3, 0.05, 0, 1.2, 0.55, 2.4, metal);
       for (let k = 0; k < 3; k++) {
         const z = 0.25 + k * 0.72;
-        const q = [P(5.42, 0.6, z + 0.6), P(6.38, 0.6, z + 0.6), P(6.38, 0.6, z), P(5.42, 0.6, z)];
+        const q = [P(7.42, 0.6, z + 0.6), P(8.38, 0.6, z + 0.6), P(8.38, 0.6, z), P(7.42, 0.6, z)];
         fillPoly(g, q, C.metal3); line(g, q[0], q[1], C.metal2); line(g, q[3], q[2], C.metal2);
-        line(g, P(5.75, 0.6, z + 0.35), P(6.05, 0.6, z + 0.35), C.ol);
+        line(g, P(7.75, 0.6, z + 0.35), P(8.05, 0.6, z + 0.35), C.ol);
       }
-      box(g, 5.4, 0.1, 2.4, 0.3, 0.35, 0.3, { t: C.gold, l: C.gold, r: shade(C.gold) });
-      box(g, 5.8, 0.1, 2.4, 0.25, 0.35, 0.45, { t: C.red, l: C.red, r: shade(C.red) });
+      box(g, 7.4, 0.1, 2.4, 0.3, 0.35, 0.3, { t: C.gold, l: C.gold, r: shade(C.gold) });
+      box(g, 7.8, 0.1, 2.4, 0.25, 0.35, 0.45, { t: C.red, l: C.red, r: shade(C.red) });
     });
     // water cooler near door
-    add(0.1 + 6.5, () => {
-      box(g, 0.15, 6.0, 0, 0.6, 0.6, 1.6, metal);
-      box(g, 0.25, 6.1, 1.6, 0.4, 0.4, 0.6, { t: '#d9f1fb', l: '#8fd0f0', r: '#6bb6e0' });
+    add(0.1 + 8.5, () => {
+      box(g, 0.15, 8.0, 0, 0.6, 0.6, 1.6, metal);
+      box(g, 0.25, 8.1, 1.6, 0.4, 0.4, 0.6, { t: '#d9f1fb', l: '#8fd0f0', r: '#6bb6e0' });
     });
     // big plant back corner + front
     const plant = (x, y, s) => add(x + y + 0.5, () => {
@@ -283,8 +301,16 @@
       blobs.forEach(([a, b, c]) => disc(a - 1, b - 2, Math.max(1, c - 4), C.green3));
     });
     plant(0.15, 0.15, 1.3);
-    plant(6.3, 3.2, 1);
-    plant(6.25, 6.1, 0.9);
+    plant(8.3, 3.3, 1);
+    plant(8.3, 8.25, 0.9);
+    // meeting corner: round-ish table + stools
+    add(4.4 + 7.3 + 1, () => {
+      box(g, 4.4, 7.3, 0, 1.6, 1.0, 1.0, { t: C.wood, l: C.wood2, r: C.wood3 });
+      box(g, 4.75, 7.55, 1.0, 0.5, 0.35, 0.02, { t: C.paper, l: C.paper, r: C.paper });
+      box(g, 5.45, 7.5, 1.0, 0.2, 0.2, 0.25, { t: '#6b4228', l: C.paper, r: C.pot2 });
+    });
+    [[3.95, 7.6], [6.2, 7.6], [5.0, 8.5]].forEach(([x, y]) => add(x + y + 0.4, () =>
+      box(g, x, y, 0, 0.38, 0.38, 0.6, { t: C.gold, l: '#d9a23a', r: '#b9862b' })));
     // desks
     Object.values(DESKS).forEach((d) => {
       // chair behind desk (drawn before the agent)
@@ -304,12 +330,13 @@
     return L;
   }
 
-  let roomCv = null, roomKey = '';
+  let roomCv = null, roomKey = '', kpiNow = null;
   // state: {t, now, agents:{id:{x,y,dir,walking,sit,talk}}}
   function drawScene(g, state = {}) {
     const t = state.t || 0, now = state.now || new Date();
     g.imageSmoothingEnabled = false;
-    const key = now.getDate() + ':' + now.getHours() + ':' + now.getMinutes();
+    kpiNow = state.kpi || null;
+    const key = now.getDate() + ':' + now.getHours() + ':' + now.getMinutes() + ':' + JSON.stringify(kpiNow);
     if (roomKey !== key) {
       if (!roomCv) { roomCv = document.createElement('canvas'); roomCv.width = W; roomCv.height = H; }
       drawRoom(roomCv.getContext('2d'), now); roomKey = key;
@@ -351,7 +378,8 @@
     calendar: bbox([P(0, 3.0, 3.6), P(0, 4.2, 3.6), P(0, 3.0, 1.8), P(0, 4.2, 1.8)]),
     door: bbox([P(0, 1.0, 3.0), P(0, 2.2, 3.0), P(0, 1.0, 0), P(0, 2.2, 0)]),
     clock: bbox([P(3.9, 0, 3.8), P(4.6, 0, 3.8), P(3.9, 0, 3.0), P(4.6, 0, 3.0)]),
-    cabinet: bbox([P(5.3, 0.05, 2.9), P(6.5, 0.05, 2.9), P(6.5, 0.6, 0), P(5.3, 0.6, 0)]),
+    cabinet: bbox([P(7.3, 0.05, 2.9), P(8.5, 0.05, 2.9), P(8.5, 0.6, 0), P(7.3, 0.6, 0)]),
+    board: bbox([P(4.9, 0, 3.8), P(6.9, 0, 3.8), P(4.9, 0, 1.7), P(6.9, 0, 1.7)]),
     window: bbox([P(1.2, 0, 3.9), P(3.4, 0, 3.9), P(1.2, 0, 1.8), P(3.4, 0, 1.8)]),
   };
 
