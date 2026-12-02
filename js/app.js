@@ -614,6 +614,15 @@
   requestAnimationFrame(frame);
   (async () => {
     await Platform.ready;
+    if (Platform.mode === 'web') {
+      const b = document.createElement('div');
+      b.id = 'moved';
+      b.innerHTML = '<b>🏢 ออฟฟิศย้ายไปที่ claude.ai แล้ว</b><span>ลิงก์นี้ไม่มีข้อมูลลูกค้า รายงานจะไม่ถูกบันทึก</span>' +
+        '<a class="btn y" href="https://claude.ai/artifact/6BQtfAGHTCJjMSitUog85f">ไปออฟฟิศใหม่ →</a>' +
+        '<button class="btn" data-goto="backup">⬇ ดาวน์โหลดข้อมูลเก่า (Excel)</button>';
+      document.getElementById('app').prepend(b);
+      b.querySelector('[data-goto]').onclick = () => show('backup');
+    }
     if (Platform.mcp) { GCalMCP.attach(Platform.mcp); Object.assign(GCal, GCalMCP); }
     if (Platform.db) await Store.attachDb(Platform.db);
     await Report.init({ say, job, show, refresh, esc, YES, nm }, Platform.db);

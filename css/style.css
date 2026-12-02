@@ -102,3 +102,8 @@ label.f { display: block; font-size: 13px; font-weight: 600; margin: 8px 0 3px; 
 .minis span { display: block; font-size: 11px; color: #8a7d70; } .minis b { font-size: 14px; }
 details.card > summary, .card details > summary { cursor: pointer; padding: 6px 10px; font-weight: 700; font-size: 14px; }
 .card details > summary { padding: 6px 0; font-size: 13px; }
+
+/* moved notice (GitHub Pages copy) */
+#moved { flex: none; background: var(--gold); border-bottom: 3px solid var(--ink); padding: 8px 12px; display: grid; gap: 6px; font-size: 13px; }
+#moved b { font-size: 15px; }
+#moved a.btn { text-decoration: none; color: #fff; display: block; }
