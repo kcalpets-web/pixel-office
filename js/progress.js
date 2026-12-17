@@ -54,9 +54,9 @@
     db = theDb || null;
     if (db) {
       try {
-        const [m, p] = await Promise.all([db.doc('office/months').get(), db.doc('office/pay').get()]);
-        if (m.exists) MONTHS = m.data() || {};
-        if (p.exists) PAY = Object.assign(PAY, p.data());
+        const [m, p] = await Promise.all([DBX.migrate(db, 'office/goals', 'office/months'), DBX.migrate(db, 'office/rates', 'office/pay')]);
+        if (m) MONTHS = m;
+        if (p) PAY = Object.assign(PAY, p);
       } catch (e) { /* stay with defaults */ }
       await loadReports();
     } else {
@@ -73,8 +73,9 @@
       snap.docs.forEach(s => { const d = s.data(); const p = parseDoc(d); if (p) REPORTS[s.id] = p; });
     } catch (e) { /* keep what we have */ }
   }
-  const saveMonths = () => db ? db.doc('office/months').set(JSON.parse(JSON.stringify(MONTHS))).catch(() => {}) : lsSet('po_months', MONTHS);
-  const savePay = () => db ? db.doc('office/pay').set(JSON.parse(JSON.stringify(PAY))).catch(() => {}) : lsSet('po_pay', PAY);
+  const warn = e => { const t = document.getElementById('say'); if (t) t.innerHTML = '⚠️ บันทึกไม่สำเร็จครับ<br><small>' + DBX.msg(e).replace(/[<>&]/g, '') + '</small>'; };
+  const saveMonths = () => db ? DBX.write(db, 'office/goals', MONTHS).catch(warn) : lsSet('po_months', MONTHS);
+  const savePay = () => db ? DBX.write(db, 'office/rates', PAY).catch(warn) : lsSet('po_pay', PAY);
   // record a sent day (also used in local mode)
   function putDay(date, today) {
     REPORTS[date] = JSON.parse(JSON.stringify(today));

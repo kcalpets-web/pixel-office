@@ -237,3 +237,9 @@ details.fold > summary::after { content: ' ▾'; } details.fold[open] > summary:
 
 #toast { position: fixed; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 80; background: #fff; border: 3px solid var(--ink); border-radius: 6px; padding: 8px 10px; font-size: 14px; line-height: 1.45; box-shadow: 3px 3px 0 #0006; transform: translateY(-140%); transition: transform .2s; max-height: 40vh; overflow: auto; }
 #toast.show { transform: none; }
+
+.mpk { position: relative; }
+.mpk-act { display: flex; gap: 4px; justify-content: flex-end; margin-top: 2px; }
+.mpk-act .ic { font-size: 15px; padding: 0 3px; }
+.mpk.edit { display: grid; gap: 4px; grid-column: 1 / -1; border-color: var(--ink); background: #fff; }
+.mpk.edit .in { padding: 4px 6px; font-size: 14px; }

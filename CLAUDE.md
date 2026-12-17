@@ -4,16 +4,19 @@
 - **กฐิน** (เลขา) นัดหมาย/เดดไลน์ → Google Calendar
 - **มะยม** (ฝ่ายเอกสาร) สำรอง/นำเข้า Excel (.xlsx)
 - **เป็นสุข** (ฝ่ายแจ้งเตือน) สรุปงาน + นัด "☀️ สรุปงานวันนี้" ทุกเช้าใน Google Calendar
-- **บังเอิญ** (ฝ่ายรายงาน) เช็กอิน PT/คลาส/BF-BS/ยอดขาย → ฟอร์ม Fluke → db `reports/<YYYY-MM-DD>` → หักชั่วโมงเมมเบอร์ + ลงปฏิทิน · แตะชื่อ = การ์ดเมมเบอร์ 2 หน้า (`personSheet`: ① โปรไฟล์+รูป ② แพ็กเกจ/➕เพิ่มแพ็กเกจ/Book/Train Yes-No) · รูปเก็บใน assets (`c.photo` = asset id) · 🏋️ เทรนแล้ว = หักทันที (`row.charged`, ส่งรายงานไม่หักซ้ำ, ↩️ คืนได้) · เมมเบอร์มี code/note/pkgs ใน `office/clients`
+- **บังเอิญ** (ฝ่ายรายงาน) เช็กอิน PT/คลาส/BF-BS/ยอดขาย → ฟอร์ม Fluke → db `reports/<YYYY-MM-DD>` → หักชั่วโมงเมมเบอร์ + ลงปฏิทิน · แตะชื่อ = การ์ดเมมเบอร์ 2 หน้า (`personSheet`: ① โปรไฟล์+รูป ② แพ็กเกจ/➕เพิ่มแพ็กเกจ/Book/Train Yes-No) · รูปเก็บใน assets (`c.photo` = asset id) · 🏋️ เทรนแล้ว = หักทันที (`row.charged`, ส่งรายงานไม่หักซ้ำ, ↩️ คืนได้) · เมมเบอร์มี code/note/pkgs ใน `office/members`
 - **ออมสิน** (ฝ่ายบัญชี) `js/money.js` ถามรายจ่ายทุกครั้งที่เปิดแอป (จนจด/ไม่ได้ใช้/ข้าม) · db `money/<YYYY-MM>` + `office/money` (งบ, รายจ่ายประจำ)
-  · 📈 เป้า (`js/progress.js`, แทน Fluke Tracker เดิม): MTD = `office/months[m].offset` + ผลรวมรายงานของเดือน · เป้า/BG ต่อเดือนใน `office/months` · อัตรารายได้ใน `office/pay`
+  · 📈 เป้า (`js/progress.js`, แทน Fluke Tracker เดิม): MTD = `office/months[m].offset` + ผลรวมรายงานของเดือน · เป้า/BG ต่อเดือนใน `office/goals` · อัตรารายได้ใน `office/rates`
 
 ## ทำงานเอง
 - ในแอป: เดินเล่นเอง (idle) · กฐินเช็กนัดชน/นอกกะ (`checkConflicts`) · มะยมสำเนา db ทุก 7 วัน → `backups/<date>` (เก็บ 8) · บังเอิญโหลด `drafts/<date>`
 - เบื้องหลัง: scheduled tasks (สรุปเช้า, เตือนก่อนเลิก+เตรียม drafts, ออมสินค่ำ, สรุปสัปดาห์) เขียน/อ่าน db ผ่าน ArtifactData
 
+## ⚠️ ฐานข้อมูล
+- เอกสารที่สร้างจากฝั่ง Claude (ArtifactData) แอปเขียนทับไม่ได้ (write ค้าง) → แอปใช้เอกสารที่สร้างเองเสมอ: `office/members` ← `office/clients`, `office/goals` ← `office/months`, `office/rates` ← `office/pay` (`DBX.migrate` คัดลอกครั้งแรก) · ทุกการเขียนผ่าน `DBX.write` (timeout 10 วิ) · **อย่าสร้างเอกสารใหม่ให้แอปจากฝั่ง Claude** ถ้าจำเป็นให้เขียนลงเอกสารที่แอปสร้างแล้ว
+
 ## 2 โหมด
-- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/clients`, `office/months`, `office/pay`, `office/money`, `money/*`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads` + `assets` (รูปเมมเบอร์)
+- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/members`, `office/goals`, `office/rates`, `office/money`, `money/*`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads` + `assets` (รูปเมมเบอร์)
 - **GitHub Pages:** localStorage + Google sign-in ด้วย Client ID ของผู้ใช้ (บังเอิญใช้ได้แบบในเครื่องเท่านั้น)
 
 ## กฎ
@@ -33,6 +36,7 @@ js/store.js  ข้อมูลในเครื่อง
 js/gcal.js   Google Identity Services + Calendar REST
 js/platform.js  ตรวจโหมด (claude.use)
 js/gcal-mcp.js Google Calendar ผ่าน connector ของ claude.ai
+js/dbx.js      DBX.write (timeout) · DBX.migrate
 js/ui.js       หน้าจอเดียว: UI.list (แบ่งหน้าอัตโนมัติ) · UI.tabs · UI.fit
 js/progress.js บังเอิญ: ยอดเดือน/เป้า/รายได้/นำเข้า Fluke Tracker
 js/report.js   บังเอิญ: เช็กอิน/Fluke/ลูกค้า/ส่งรายงาน

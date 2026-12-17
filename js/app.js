@@ -197,7 +197,7 @@
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
   const auto = () => Store.data.settings.auto !== false;
-  const APPVER = '0.9.3';   // staff act first, report after
+  const APPVER = '0.9.4';   // staff act first, report after
 
   // ================= Google helpers =================
   let remote = [];   // events read from Google (not created by this app)

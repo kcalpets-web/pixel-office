@@ -32,8 +32,8 @@
   async function loadRef() {
     if (db) {
       try {
-        const a = await db.doc('office/clients').get();
-        if (a.exists) REF = Object.assign(JSON.parse(JSON.stringify(DEF_REF)), a.data());
+        const d = await DBX.migrate(db, 'office/members', 'office/clients');
+        if (d) REF = Object.assign(JSON.parse(JSON.stringify(DEF_REF)), d);
         return;
       } catch (e) { /* fall back to local */ }
     }
@@ -41,7 +41,7 @@
   }
   // show write failures instead of hiding them
   const dbFail = (what) => e => { if (api) api.say('reporter', '⚠️ บันทึก' + what + 'ไม่สำเร็จครับ<br><small>' + esc((e && (e.code || e.message)) || 'ไม่ทราบสาเหตุ') + '</small>'); throw e; };
-  const saveRef = () => db ? db.doc('office/clients').set(JSON.parse(JSON.stringify(REF))).catch(dbFail('ข้อมูลเมมเบอร์')).catch(() => {}) : lsSet('po_clients', REF);
+  const saveRef = () => db ? DBX.write(db, 'office/members', REF).catch(dbFail('ข้อมูลเมมเบอร์')).catch(() => {}) : lsSet('po_clients', REF);
 
   const dkey = () => 'po_report_' + date;
   const load = () => {
@@ -162,12 +162,18 @@
     const u = photoUrl(c);
     return '<span class="mav' + (big ? ' big' : '') + '">' + (u ? '<img src="' + esc(u) + '" alt="">' : esc(name.slice(0, 1))) + '</span>';
   }
+  let pkgEdit = { who: '', j: -1, del: -1 };   // which package box is being edited / confirming delete
   function pkgBoxes(c) {
-    const now = T.iso(new Date()), soon = T.iso(T.addDays(new Date(), 7));
-    const pk = (c.pkgs || []).map(p => {
+    const now = T.iso(new Date()), soon = T.iso(T.addDays(new Date(), 7)), mine = pkgEdit.who === c.name;
+    const pk = (c.pkgs || []).map((p, j) => {
+      if (mine && pkgEdit.j === j) return '<div class="mpk edit"><input class="in" id="pe-name" value="' + esc(p.name) + '" placeholder="ชื่อแพ็กเกจ">' +
+        '<input class="in" id="pe-left" type="number" inputmode="decimal" step="any" value="' + (p.left == null ? '' : p.left) + '" placeholder="เหลือ ชม.">' +
+        '<input class="in" id="pe-exp" type="date" value="' + esc(p.expires || '') + '"><div class="mpk-act"><button class="btn sm" data-m="pcancel">✖</button><button class="btn sm y" data-m="psave" data-j="' + j + '">💾 บันทึก</button></div></div>';
       const warn = (p.left != null && p.left <= 2) || (p.expires && p.expires <= soon);
       return '<div class="mpk' + (warn ? ' warn' : '') + '"><b>' + esc(p.name || 'แพ็กเกจ') + '</b><span>' + (p.left == null ? '? ชม.' : p.left + ' ชม.') + '</span><small>' +
-        (p.expires ? (p.expires < now ? 'หมดอายุแล้ว ' : 'หมด ') + T.nice(p.expires) : 'ไม่ระบุวันหมด') + '</small></div>';
+        (p.expires ? (p.expires < now ? 'หมดอายุแล้ว ' : 'หมด ') + T.nice(p.expires) : 'ไม่ระบุวันหมด') + '</small>' +
+        '<div class="mpk-act"><button class="ic" data-m="pedit" data-j="' + j + '" title="แก้ไข">✏️</button>' +
+        (mine && pkgEdit.del === j ? '<button class="btn sm n" data-m="pdel" data-j="' + j + '">ยืนยันลบ</button>' : '<button class="ic" data-m="pdel" data-j="' + j + '" title="ลบ">🗑️</button>') + '</div></div>';
     }).join('');
     return pk ? '<div class="mpks">' + pk + '</div>' : '<div class="hint">ยังไม่มีแพ็กเกจ · กด ✏️ ที่หน้าโปรไฟล์เพื่อเพิ่ม</div>';
   }
@@ -275,12 +281,28 @@
       if (m === 'next') return go(1);
       if (m === 'edit') { const i = REF.list.indexOf(c); closeSheet(); return clientSheet(i); }
       if (m === 'photo') return choosePhoto(c);
+      if (m === 'pedit') { pkgEdit = { who: name, j: Number(t.dataset.j), del: -1 }; return personSheet(scope, name, 1); }
+      if (m === 'pcancel') { pkgEdit = { who: '', j: -1, del: -1 }; return personSheet(scope, name, 1); }
+      if (m === 'psave' || m === 'pdel') {
+        const j = Number(t.dataset.j), before = JSON.stringify(c.pkgs);
+        if (m === 'pdel' && !(pkgEdit.who === name && pkgEdit.del === j)) { pkgEdit = { who: name, j: -1, del: j }; return personSheet(scope, name, 1); }
+        let msg;
+        if (m === 'psave') {
+          const p = c.pkgs[j], lv = box.querySelector('#pe-left').value;
+          p.name = box.querySelector('#pe-name').value.trim() || p.name; p.left = lv === '' ? null : Number(lv); p.expires = box.querySelector('#pe-exp').value;
+          msg = '✏️ แก้แพ็กเกจ ' + esc(p.name) + ' แล้วครับ';
+        } else { msg = '🗑️ ลบแพ็กเกจ ' + esc(c.pkgs[j].name) + ' แล้วครับ'; c.pkgs.splice(j, 1); }
+        pkgEdit = { who: '', j: -1, del: -1 };
+        if (db) { try { await DBX.write(db, 'office/members', REF); } catch (err) { c.pkgs = JSON.parse(before); personSheet(scope, name, 1); return api.say('reporter', '⚠️ บันทึกไม่สำเร็จครับ<br><small>' + esc(DBX.msg(err)) + '</small>'); } }
+        else lsSet('po_clients', REF);
+        api.refresh(); personSheet(scope, name, 1); return api.say('reporter', msg);
+      }
       if (m === 'addpkg') {
         const tier = box.querySelector('#ap-tier .on').dataset.v, hrs = Number(box.querySelector('#ap-hrs .on').dataset.v);
         const exp = box.querySelector('#ap-exp').value, price = Number(box.querySelector('#ap-price').value) || 0;
         let pname = tier + ' ' + hrs; if ((c.pkgs || []).some(p => p.name === pname)) pname += ' (' + T.nice(date, false) + ')';
         c.pkgs = c.pkgs || []; c.pkgs.push({ name: pname, left: hrs, expires: exp });
-        if (db) { try { await db.doc('office/clients').set(JSON.parse(JSON.stringify(REF))); } catch (err) { c.pkgs.pop(); return api.say('reporter', '⚠️ บันทึกแพ็กเกจไม่สำเร็จครับ<br><small>' + esc((err && (err.code + ': ' + err.message)) || String(err)) + '</small>'); } }
+        if (db) { try { await DBX.write(db, 'office/members', REF); } catch (err) { c.pkgs.pop(); return api.say('reporter', '⚠️ บันทึกแพ็กเกจไม่สำเร็จครับ<br><small>' + esc(DBX.msg(err)) + '</small>'); } }
         else lsSet('po_clients', REF);
         if (box.querySelector('#ap-sold').checked) {
           const lp = (REF.prices[hrs] || [])[REF.tiers.indexOf(tier)];
