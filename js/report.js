@@ -238,7 +238,7 @@
       '<div class="seg" id="ap-hrs">' + hrsOpts.map((h2, i) => '<button type="button" data-v="' + h2 + '" class="' + (i === 2 || (hrsOpts.length < 3 && i === 0) ? 'on' : '') + '">' + h2 + '</button>').join('') + '</div>' +
       '<div class="two"><div><label class="f">หมดอายุ</label><input class="in" type="date" id="ap-exp"></div><div><label class="f">ราคาขายจริง</label><input class="in" type="number" inputmode="numeric" id="ap-price"></div></div>' +
       '<label class="f"><input type="checkbox" id="ap-sold" checked> นับเป็นยอดขายวันนี้</label>' +
-      '<div class="btns"><button class="btn y" data-m="addpkg">➕ เพิ่มแพ็กเกจ</button></div></details>';
+      '<div class="btns"><button class="btn y" data-m="addpkg">💾 บันทึกแพ็กเกจ</button></div></details>';
     const p2 = '<div class="mpage"><h4>📦 แพ็กเกจ</h4>' + pkgBoxes(c) + addPkg +
       '<div class="seg" id="kind">' + ['PT', '5ST', 'RA'].map(k => '<button type="button" data-k="' + k + '" class="' + (k === kind ? 'on' : '') + '">' + k + '</button>').join('') + '</div>' +
       (pkNames.length ? '<div class="seg" id="pkgseg">' + [''].concat(pkNames).map(x => '<button type="button" data-p="' + esc(x) + '" class="' + (x === pkg ? 'on' : '') + '">' + (esc(x) || 'หักอัตโนมัติ') + '</button>').join('') + '</div>' : '') +
@@ -260,6 +260,8 @@
       if (!t2 || !h2 || !inp) return; const r = REF.prices[h2.dataset.v]; const v = r ? r[REF.tiers.indexOf(t2.dataset.v)] : null; inp.value = v == null ? '' : v; };
     ['#ap-tier', '#ap-hrs'].forEach(id => { const el = box.querySelector(id); if (el) el.onclick = e => { const t2 = e.target.closest('button'); if (!t2) return; el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === t2)); apPrice(); }; });
     apPrice();
+    const apd = box.querySelector('#addpkg');
+    if (apd) apd.addEventListener('toggle', () => { if (apd.open) setTimeout(() => apd.querySelector('[data-m="addpkg"]').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); });
     const ps = box.querySelector('#pkgseg');
     if (ps) ps.onclick = e => { const t = e.target.closest('button'); if (!t) return; pkg = t.dataset.p; ps.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === t)); };
 
@@ -469,7 +471,7 @@
       readClients();
       const mc = document.getElementById('m-code'), mn = document.getElementById('m-note');
       if (mc) c.code = mc.value.trim(); if (mn) c.note = mn.value.trim();
-      if (k === 'add') { c.pkgs.push({ name: '', left: null, expires: '' }); return clientSheet(i); }
+      if (k === 'add') { c.pkgs.push({ name: '', left: null, expires: '' }); clientSheet(i); const last = document.querySelectorAll('#rsheet .pk'); if (last.length) { last[last.length - 1].querySelector('input').focus(); } return api.say('reporter', 'กรอกแพ็กเกจใหม่ แล้วกด 💾 บันทึก ด้านล่างนะครับ'); }
       if (k === 'del') { c.pkgs.splice(Number(b.dataset.j), 1); return clientSheet(i); }
       if (k === 'save') { await saveRef(); closeSheet(); api.refresh(); return api.say('reporter', 'บันทึกข้อมูล ' + esc(c.name) + ' แล้วครับ 💾'); }
       if (k === 'rm') {
