@@ -187,7 +187,8 @@
     });
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
-  const auto = () => Store.data.settings.auto !== false;   // staff act first, report after
+  const auto = () => Store.data.settings.auto !== false;
+  const APPVER = '0.9.2';   // staff act first, report after
 
   // ================= Google helpers =================
   let remote = [];   // events read from Google (not created by this app)
@@ -513,7 +514,7 @@
       '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>';
   };
   V.settingsRest = (arg, tab) => {
-    if (tab === 'data') return '<div class="card"><div class="body"><label class="f"><input type="checkbox" id="s-auto"' + (auto() ? ' checked' : '') + '> 🤖 ให้พนักงานทำเองเลย แล้วแจ้งทีหลัง (ไม่ถามยืนยันก่อน ยกเว้นการลบ)</label></div></div>' + V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
+    if (tab === 'data') return '<div class="card"><div class="body"><div class="hint">เวอร์ชัน ' + APPVER + ' · ' + (Platform.mode === 'claude' ? '☁ claude.ai (ฐานข้อมูล' + (Platform.db ? 'พร้อม' : 'ใช้ไม่ได้') + ')' : '📱 เว็บ (เก็บในเครื่อง)') + '</div><label class="f"><input type="checkbox" id="s-auto"' + (auto() ? ' checked' : '') + '> 🤖 ให้พนักงานทำเองเลย แล้วแจ้งทีหลัง (ไม่ถามยืนยันก่อน ยกเว้นการลบ)</label></div></div>' + V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
       '<div class="btns"><button class="btn n" data-act="reset">ล้างข้อมูลทั้งหมด</button></div></div></div>';
     return '' +
       '<div class="card"><div class="body compact">' +

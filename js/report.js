@@ -39,7 +39,9 @@
     }
     REF = Object.assign(JSON.parse(JSON.stringify(DEF_REF)), lsGet('po_clients', {}));
   }
-  const saveRef = () => db ? db.doc('office/clients').set(JSON.parse(JSON.stringify(REF))).catch(() => {}) : lsSet('po_clients', REF);
+  // show write failures instead of hiding them
+  const dbFail = (what) => e => { if (api) api.say('reporter', '⚠️ บันทึก' + what + 'ไม่สำเร็จครับ<br><small>' + esc((e && (e.code || e.message)) || 'ไม่ทราบสาเหตุ') + '</small>'); throw e; };
+  const saveRef = () => db ? db.doc('office/clients').set(JSON.parse(JSON.stringify(REF))).catch(dbFail('ข้อมูลเมมเบอร์')).catch(() => {}) : lsSet('po_clients', REF);
 
   const dkey = () => 'po_report_' + date;
   const load = () => {

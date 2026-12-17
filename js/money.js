@@ -43,8 +43,9 @@
     MONTH[m] = Object.assign({ items: [], skip: [], recur: [] }, d || {});
     return MONTH[m];
   }
-  const saveMonth = m => db ? db.doc('money/' + m).set(JSON.parse(JSON.stringify(MONTH[m]))).catch(() => {}) : lsSet('po_money_' + m, MONTH[m]);
-  const saveCfg = () => db ? db.doc('office/money').set(JSON.parse(JSON.stringify(CFG))).catch(() => {}) : lsSet('po_money', CFG);
+  const fail = e => { if (api) api.say('accountant', '⚠️ บันทึกไม่สำเร็จค่ะ<br><small>' + esc((e && (e.code || e.message)) || '') + '</small>'); };
+  const saveMonth = m => db ? db.doc('money/' + m).set(JSON.parse(JSON.stringify(MONTH[m]))).catch(fail) : lsSet('po_money_' + m, MONTH[m]);
+  const saveCfg = () => db ? db.doc('office/money').set(JSON.parse(JSON.stringify(CFG))).catch(fail) : lsSet('po_money', CFG);
 
   // add this month's recurring bills whose day has come
   async function applyRecurring() {
