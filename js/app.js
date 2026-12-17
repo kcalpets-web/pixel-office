@@ -168,6 +168,15 @@
     who.className = 'who ' + id;
     who.textContent = { secretary: '👩‍💼 ', archivist: '🤓 ', notifier: '🧡 ', reporter: '📊 ', accountant: '💰 ' }[id] + nm(id) + ' · ' + IO.STAFF[id].role;
     $('#say').innerHTML = html;
+    // a bottom sheet is open: mirror the message on top of it so it is not hidden
+    const sh = document.querySelector('#rsheet.open .sheet');
+    if (sh) {
+      let t = document.getElementById('toast');
+      if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+      t.innerHTML = $('#say').innerHTML; t.className = 'show ' + id;
+      clearTimeout(t._h); t._h = setTimeout(() => { t.className = ''; }, 5000);
+      t.onclick = () => { t.className = ''; };
+    }
     Object.values(A).forEach(a => { a.talk = false; });
     A[id].talk = true;
     const plain = $('#say').textContent.length;
@@ -188,7 +197,7 @@
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
   const auto = () => Store.data.settings.auto !== false;
-  const APPVER = '0.9.2';   // staff act first, report after
+  const APPVER = '0.9.3';   // staff act first, report after
 
   // ================= Google helpers =================
   let remote = [];   // events read from Google (not created by this app)

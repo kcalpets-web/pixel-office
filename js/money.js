@@ -131,7 +131,7 @@
   }
 
   function budgetView() {
-    const inp = (id, label, v) => '<div><label class="f">' + label + '</label><input class="in" type="number" inputmode="numeric" data-mb="' + id + '" value="' + (v || '') + '"></div>';
+    const inp = (id, label, v) => '<div><label class="f">' + label + '</label><input class="in" type="number" inputmode="decimal" step="any" data-mb="' + id + '" value="' + (v || '') + '"></div>';
     return '<div class="card"><div class="body compact">' + inp('total', '🎯 งบทั้งเดือน (บาท)', CFG.budget) +
       '<label class="f">งบแต่ละหมวด (เว้นว่างได้)</label><div class="grid2">' + CATS.map(([k, l]) => inp(k, l, CFG.catBudget[k])).join('') + '</div>' +
       '<div class="btns"><button class="btn y" data-mo="savebudget">💾 บันทึกงบ</button></div></div></div>';
@@ -139,7 +139,7 @@
 
   function recurView() {
     const rows = CFG.recurring.map(r => '<div class="row"><div class="x"><span>' + esc(r.name) + '</span><small>ทุกวันที่ ' + r.day + ' · ' + (CAT[r.cat] || CAT.other) + '</small></div><b>' + fmt(r.amt) + '</b><button class="ic" data-mo="delrec" data-v="' + r.id + '">🗑️</button></div>');
-    return '<div class="card"><div class="body compact"><div class="two"><input class="in" id="rc-name" placeholder="เช่น ค่าเช่าห้อง" style="flex:2"><input class="in" id="rc-amt" type="number" inputmode="numeric" placeholder="บาท"></div>' +
+    return '<div class="card"><div class="body compact"><div class="two"><input class="in" id="rc-name" placeholder="เช่น ค่าเช่าห้อง" style="flex:2"><input class="in" id="rc-amt" type="number" inputmode="decimal" step="any" placeholder="บาท"></div>' +
       '<div class="two"><select class="in" id="rc-cat">' + CATS.map(([k, l]) => '<option value="' + k + '"' + (k === 'bill' ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' +
       '<input class="in" id="rc-day" type="number" inputmode="numeric" min="1" max="31" placeholder="วันที่"><button class="btn y" data-mo="addrec">+ เพิ่ม</button></div>' +
       '<div class="hint">ถึงวันที่กำหนด ออมสินจะจดให้อัตโนมัติเดือนละครั้ง</div></div></div>' +

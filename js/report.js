@@ -238,7 +238,7 @@
     const addPkg = !known ? '' : '<details class="fold" id="addpkg"><summary>➕ เพิ่มแพ็กเกจ</summary>' +
       '<div class="seg" id="ap-tier">' + REF.tiers.map((t2, i) => '<button type="button" data-v="' + esc(t2) + '" class="' + (i === 0 ? 'on' : '') + '">' + esc(t2) + '</button>').join('') + '</div>' +
       '<div class="seg" id="ap-hrs">' + hrsOpts.map((h2, i) => '<button type="button" data-v="' + h2 + '" class="' + (i === 2 || (hrsOpts.length < 3 && i === 0) ? 'on' : '') + '">' + h2 + '</button>').join('') + '</div>' +
-      '<div class="two"><div><label class="f">หมดอายุ</label><input class="in" type="date" id="ap-exp"></div><div><label class="f">ราคาขายจริง</label><input class="in" type="number" inputmode="numeric" id="ap-price"></div></div>' +
+      '<div class="two"><div><label class="f">หมดอายุ</label><input class="in" type="date" id="ap-exp"></div><div><label class="f">ราคาขายจริง</label><input class="in" type="number" inputmode="decimal" step="any" id="ap-price"></div></div>' +
       '<label class="f"><input type="checkbox" id="ap-sold" checked> นับเป็นยอดขายวันนี้</label>' +
       '<div class="btns"><button class="btn y" data-m="addpkg">💾 บันทึกแพ็กเกจ</button></div></details>';
     const p2 = '<div class="mpage"><h4>📦 แพ็กเกจ</h4>' + pkgBoxes(c) + addPkg +
@@ -280,7 +280,8 @@
         const exp = box.querySelector('#ap-exp').value, price = Number(box.querySelector('#ap-price').value) || 0;
         let pname = tier + ' ' + hrs; if ((c.pkgs || []).some(p => p.name === pname)) pname += ' (' + T.nice(date, false) + ')';
         c.pkgs = c.pkgs || []; c.pkgs.push({ name: pname, left: hrs, expires: exp });
-        await saveRef();
+        if (db) { try { await db.doc('office/clients').set(JSON.parse(JSON.stringify(REF))); } catch (err) { c.pkgs.pop(); return api.say('reporter', '⚠️ บันทึกแพ็กเกจไม่สำเร็จครับ<br><small>' + esc((err && (err.code + ': ' + err.message)) || String(err)) + '</small>'); } }
+        else lsSet('po_clients', REF);
         if (box.querySelector('#ap-sold').checked) {
           const lp = (REF.prices[hrs] || [])[REF.tiers.indexOf(tier)];
           S.today.sold.push({ name, tier, hrs, disc: lp != null && price ? Math.max(0, lp - price) : 0, list: lp == null ? null : lp, final: price || lp || 0, addPkg: false });
@@ -358,8 +359,8 @@
         '<label class="f">แพ็กเกจ</label><div class="seg" id="st">' + REF.tiers.map(t => '<button type="button" data-t="' + esc(t) + '" class="' + (t === st.tier ? 'on' : '') + '">' + esc(t) + '</button>').join('') + '</div>' +
         '<label class="f">จำนวนครั้ง</label><div class="seg" id="sh">' + Object.keys(REF.prices).map(h => '<button type="button" data-h="' + h + '" class="' + (Number(h) === st.hrs ? 'on' : '') + '">' + h + '</button>').join('') + '</div>' +
         '<div class="pricebox"><span>ราคาตั้ง</span><b>' + (lp != null ? fmt(lp) : 'ไม่มีราคานี้') + '</b></div>' +
-        '<div class="two"><div><label class="f">ส่วนลด (บาท)</label><input class="in" id="f-disc" type="number" inputmode="numeric" value="' + (st.disc || 0) + '"></div>' +
-        '<div><label class="f">ราคาขายจริง</label><input class="in" id="f-final" type="number" inputmode="numeric" value="' + fin + '"></div></div>' +
+        '<div class="two"><div><label class="f">ส่วนลด (บาท)</label><input class="in" id="f-disc" type="number" inputmode="decimal" step="any" value="' + (st.disc || 0) + '"></div>' +
+        '<div><label class="f">ราคาขายจริง</label><input class="in" id="f-final" type="number" inputmode="decimal" step="any" value="' + fin + '"></div></div>' +
         '<label class="f"><input type="checkbox" id="f-addpkg" ' + (cur ? '' : 'checked') + '> เพิ่มแพ็กเกจนี้ให้ลูกค้า (นับชั่วโมงต่อ)</label>' +
         '<div class="btns">' + (cur ? '<button class="btn n" id="del">ลบ</button>' : '<button class="btn" id="cancel">ยกเลิก</button>') + '<button class="btn y" id="ok">✔ ยืนยัน</button></div>');
       const keep = () => { st.disc = Number(box.querySelector('#f-disc').value) || 0; };
@@ -462,7 +463,7 @@
     const box = sheet('<h3>' + esc(c.name) + '</h3><div class="two"><div><label class="f">รหัสสมาชิก</label><input class="in" id="m-code" value="' + esc(c.code || '') + '"></div>' +
       '<div style="flex:2"><label class="f">โน้ต (เป้าหมาย/อาการบาดเจ็บ)</label><input class="in" id="m-note" value="' + esc(c.note || '') + '"></div></div><div class="hint">แพ็กเกจ · เหลือ (ชม.) · หมดอายุ</div>' +
       c.pkgs.map((p, j) => '<div class="two pk"><input class="in" data-c="' + i + ':' + j + ':name" value="' + esc(p.name) + '" placeholder="แพ็กเกจ">' +
-        '<input class="in" type="number" inputmode="numeric" data-c="' + i + ':' + j + ':left" value="' + (p.left == null ? '' : p.left) + '" placeholder="เหลือ">' +
+        '<input class="in" type="number" inputmode="decimal" step="any" data-c="' + i + ':' + j + ':left" value="' + (p.left == null ? '' : p.left) + '" placeholder="เหลือ">' +
         '<input class="in" type="date" data-c="' + i + ':' + j + ':expires" value="' + esc(p.expires || '') + '"><button class="ic" data-k="del" data-j="' + j + '">🗑️</button></div>').join('') +
       '<div class="btns"><button class="btn" data-k="add">+ แพ็กเกจ</button><button class="btn n" data-k="rm">ลบเมมเบอร์</button></div>' +
       '<div class="btns"><button class="btn" data-k="close">ปิด</button><button class="btn y" data-k="save">💾 บันทึก</button></div>');

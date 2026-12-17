@@ -154,7 +154,7 @@
     const [y, m] = month.split('-').map(Number);
     const pcts = [[t.sold, tg.ptsold], [t.con, tg.ptcond], [ct, tg.classtotal]].filter(x => x[1]).map(x => Math.min(100, x[0] / x[1] * 100));
     const overall = pcts.length ? pcts.reduce((a, c) => a + c, 0) / pcts.length : 0;
-    const inp = (id, label, v, type) => '<div><label class="f">' + label + '</label><input class="in" data-p="' + id + '" ' + (type === 'text' ? '' : 'type="number" inputmode="decimal"') + ' value="' + esc(v == null ? '' : v) + '"></div>';
+    const inp = (id, label, v, type) => '<div><label class="f">' + label + '</label><input class="in" data-p="' + id + '" ' + (type === 'text' ? '' : 'type="number" inputmode="decimal" step="any"') + ' value="' + esc(v == null ? '' : v) + '"></div>';
     const off = mo.offset || {};
     const hasPay = PAY.rate && (PAY.rate.pt || PAY.rate.fivestar);
     const tabs = UI.tabs('goal', [['sum', '📈 ภาพรวม'], ['inc', '💵 รายได้'], ['set', '🎯 เป้า']].concat(alerts ? [['warn', '⚠️ ' + alerts.n]] : []).concat([['cfg', '⚙️']]), tab);

@@ -234,3 +234,6 @@ details.fold > summary::after { content: ' ▾'; } details.fold[open] > summary:
 .mtrain { display: flex; align-items: center; gap: 6px; } .mtrain span { flex: 1; font-weight: 700; }
 .mtrain .btn { flex: none; min-width: 72px; }
 .mtrain.done { background: #d9f0d4; border: 2px solid #3f8a45; border-radius: 4px; padding: 6px; font-size: 13px; }
+
+#toast { position: fixed; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 80; background: #fff; border: 3px solid var(--ink); border-radius: 6px; padding: 8px 10px; font-size: 14px; line-height: 1.45; box-shadow: 3px 3px 0 #0006; transform: translateY(-140%); transition: transform .2s; max-height: 40vh; overflow: auto; }
+#toast.show { transform: none; }
