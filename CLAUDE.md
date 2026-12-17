@@ -4,7 +4,7 @@
 - **กฐิน** (เลขา) นัดหมาย/เดดไลน์ → Google Calendar
 - **มะยม** (ฝ่ายเอกสาร) สำรอง/นำเข้า Excel (.xlsx)
 - **เป็นสุข** (ฝ่ายแจ้งเตือน) สรุปงาน + นัด "☀️ สรุปงานวันนี้" ทุกเช้าใน Google Calendar
-- **บังเอิญ** (ฝ่ายรายงาน) เช็กอิน PT/คลาส/BF-BS/ยอดขาย → ฟอร์ม Fluke → db `reports/<YYYY-MM-DD>` → หักชั่วโมงเมมเบอร์ + ลงปฏิทิน · แตะชื่อ = การ์ดเมมเบอร์ (`memberCard`) · 🏋️ เทรนแล้ว = หักทันที (`row.charged`, ส่งรายงานไม่หักซ้ำ, ↩️ คืนได้) · เมมเบอร์มี code/note/pkgs ใน `office/clients`
+- **บังเอิญ** (ฝ่ายรายงาน) เช็กอิน PT/คลาส/BF-BS/ยอดขาย → ฟอร์ม Fluke → db `reports/<YYYY-MM-DD>` → หักชั่วโมงเมมเบอร์ + ลงปฏิทิน · แตะชื่อ = การ์ดเมมเบอร์ 2 หน้า (`personSheet`: ① โปรไฟล์+รูป ② แพ็กเกจ/➕เพิ่มแพ็กเกจ/Book/Train Yes-No) · รูปเก็บใน assets (`c.photo` = asset id) · 🏋️ เทรนแล้ว = หักทันที (`row.charged`, ส่งรายงานไม่หักซ้ำ, ↩️ คืนได้) · เมมเบอร์มี code/note/pkgs ใน `office/clients`
 - **ออมสิน** (ฝ่ายบัญชี) `js/money.js` ถามรายจ่ายทุกครั้งที่เปิดแอป (จนจด/ไม่ได้ใช้/ข้าม) · db `money/<YYYY-MM>` + `office/money` (งบ, รายจ่ายประจำ)
   · 📈 เป้า (`js/progress.js`, แทน Fluke Tracker เดิม): MTD = `office/months[m].offset` + ผลรวมรายงานของเดือน · เป้า/BG ต่อเดือนใน `office/months` · อัตรารายได้ใน `office/pay`
 
@@ -13,7 +13,7 @@
 - เบื้องหลัง: scheduled tasks (สรุปเช้า, เตือนก่อนเลิก+เตรียม drafts, ออมสินค่ำ, สรุปสัปดาห์) เขียน/อ่าน db ผ่าน ArtifactData
 
 ## 2 โหมด
-- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/clients`, `office/months`, `office/pay`, `office/money`, `money/*`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads`
+- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/clients`, `office/months`, `office/pay`, `office/money`, `money/*`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads` + `assets` (รูปเมมเบอร์)
 - **GitHub Pages:** localStorage + Google sign-in ด้วย Client ID ของผู้ใช้ (บังเอิญใช้ได้แบบในเครื่องเท่านั้น)
 
 ## กฎ

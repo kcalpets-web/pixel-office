@@ -211,3 +211,26 @@ details.fold > summary::after { content: ' ▾'; } details.fold[open] > summary:
 .mpk.warn { border-color: var(--red); background: #fdeaea; }
 .mnote { margin-top: 6px; font-size: 13px; background: #fff7dc; border-radius: 3px; padding: 3px 6px; }
 .chip.trained { background: #d9f0d4; border-color: #3f8a45; }
+
+/* member card v2: two pages */
+.mtop { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.mtop .dots { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.mtop .dots i { width: 9px; height: 9px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.mtop .dots i.on { background: var(--ink); }
+.mpages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.mpages::-webkit-scrollbar { display: none; }
+.mpage { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 2px; }
+.mpage h4 { margin: 8px 0 4px; font-size: 14px; }
+.mprof { display: flex; gap: 10px; align-items: center; }
+.mav.big { width: 84px; height: 84px; font-size: 38px; flex: none; }
+.mav img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mav { overflow: hidden; }
+.mname { min-width: 0; flex: 1; } .mname b { font-size: 20px; display: block; } .mname small { color: #8a7d70; }
+.mbtns { display: flex; gap: 6px; margin-top: 6px; }
+.mdet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.mdet div { background: #fff; border: 2px solid var(--line); border-radius: 4px; text-align: center; padding: 4px; }
+.mdet small { display: block; font-size: 11px; color: #8a7d70; } .mdet b { font-size: 15px; }
+.mpage .seg { margin-top: 6px; }
+.mtrain { display: flex; align-items: center; gap: 6px; } .mtrain span { flex: 1; font-weight: 700; }
+.mtrain .btn { flex: none; min-width: 72px; }
+.mtrain.done { background: #d9f0d4; border: 2px solid #3f8a45; border-radius: 4px; padding: 6px; font-size: 13px; }

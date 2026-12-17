@@ -154,70 +154,163 @@
   }
   const done = () => { save(); closeSheet(); api.refresh(); };
 
-  // info badge shown when a member is tapped during check-in
-  function memberCard(c, name) {
-    const h = Progress.history(name, date), now = T.iso(new Date()), soon = T.iso(T.addDays(new Date(), 7));
+  // ---------- member card: page 1 profile · page 2 package / book / train ----------
+  const photoUrl = c => c.photo ? '/_blob/' + c.photo : (c.photoData || '');
+  function avatar(c, name, big) {
+    const u = photoUrl(c);
+    return '<span class="mav' + (big ? ' big' : '') + '">' + (u ? '<img src="' + esc(u) + '" alt="">' : esc(name.slice(0, 1))) + '</span>';
+  }
+  function pkgBoxes(c) {
+    const now = T.iso(new Date()), soon = T.iso(T.addDays(new Date(), 7));
     const pk = (c.pkgs || []).map(p => {
       const warn = (p.left != null && p.left <= 2) || (p.expires && p.expires <= soon);
       return '<div class="mpk' + (warn ? ' warn' : '') + '"><b>' + esc(p.name || 'แพ็กเกจ') + '</b><span>' + (p.left == null ? '? ชม.' : p.left + ' ชม.') + '</span><small>' +
         (p.expires ? (p.expires < now ? 'หมดอายุแล้ว ' : 'หมด ') + T.nice(p.expires) : 'ไม่ระบุวันหมด') + '</small></div>';
     }).join('');
-    return '<div class="mcard"><div class="mhead"><span class="mav">' + esc(name.slice(0, 1)) + '</span><div><b>' + esc(name) + '</b>' + (c.code ? '<small>#' + esc(c.code) + '</small>' : '') + '</div>' +
-      '<div class="mstat"><small>เดือนนี้</small><b>' + h.month + '</b></div><div class="mstat"><small>ล่าสุด</small><b>' + (h.last ? T.rel(h.last) : '-') + '</b></div></div>' +
-      (pk ? '<div class="mpks">' + pk + '</div>' : '<div class="hint">ยังไม่มีแพ็กเกจ · เพิ่มได้ที่ ☰ → 👥 เมมเบอร์</div>') +
-      (c.note ? '<div class="mnote">📝 ' + esc(c.note) + '</div>' : '') + '</div>';
+    return pk ? '<div class="mpks">' + pk + '</div>' : '<div class="hint">ยังไม่มีแพ็กเกจ · กด ✏️ ที่หน้าโปรไฟล์เพื่อเพิ่ม</div>';
   }
   function pickPkg(c, pkgName) { return (pkgName && (c.pkgs || []).find(x => x.name === pkgName)) || activePkgs(c)[0]; }
 
-  function personSheet(scope, name) {
+  async function choosePhoto(c) {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
+        const S2 = 256, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+        const k = Math.min(img.width, img.height), g = cv.getContext('2d');
+        g.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, S2, S2);
+        const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82));
+        if (Platform.assets) {
+          const r = await Platform.assets.upload(blob);
+          if (c.photo) Platform.assets.delete(c.photo).catch(() => {});
+          c.photo = r.id; delete c.photoData;
+        } else c.photoData = cv.toDataURL('image/jpeg', 0.7);
+        await saveRef(); api.say('reporter', 'ใส่รูป ' + esc(c.name) + ' แล้วครับ 📷');
+        const s = $('#rsheet'); if (s && s.classList.contains('open')) personSheet(sheetScope, c.name, 0);
+      } catch (e) { api.say('reporter', 'ใส่รูปไม่สำเร็จครับ<br><small>' + esc((e && (e.code || e.message)) || '') + '</small>'); }
+    };
+    inp.click();
+  }
+
+  async function bookSession(name, kind, dateStr, time) {
+    if (!dateStr || !time) return api.say('reporter', 'เลือกวันและเวลาที่จองก่อนนะครับ');
+    const title = kind + ': ' + name, tm = T.iso(T.addDays(T.fromIso(date), 1));
+    let where = '';
+    if (GCal.connected() && GCal.createRaw) {
+      const [h, m] = time.split(':').map(Number), e = T.fromIso(dateStr); e.setHours(h + 1, m, 0, 0);
+      try { await GCal.createRaw({ summary: title, startTime: dateStr + 'T' + time + ':00', endTime: T.iso(e) + 'T' + T.pad(e.getHours()) + ':' + T.pad(e.getMinutes()) + ':00' }); where = 'ลง Google Calendar แล้ว'; }
+      catch (err) { return api.say('reporter', 'จองไม่สำเร็จครับ<br><small>' + esc(err.message) + '</small>'); }
+    } else { Store.add({ title, kind: 'meet', date: dateStr, time }); where = 'บันทึกในออฟฟิศแล้ว'; }
+    const scope = dateStr === date ? 'today' : dateStr === tm ? 'tmr' : null;
+    if (scope && !S[scope].pt.some(p => p.name === name)) { S[scope].pt.push({ name, kind, time, pkg: '' }); save(); }
+    api.refresh();
+    api.say('reporter', '📅 จอง ' + esc(title) + ' · ' + T.rel(dateStr) + ' ' + time + ' ' + where + 'ครับ');
+  }
+
+  let sheetScope = 'today';
+  function personSheet(scope, name, page) {
+    sheetScope = scope;
     const list = S[scope].pt, idx = list.findIndex(p => p.name === name), cur = idx >= 0 ? list[idx] : null;
-    const c = client(name) || {};
-    if (cur && cur.charged) {   // already trained: only allow undo
-      const box = sheet(memberCard(c, name) + '<div class="hint">🏋️ เทรนแล้ว ' + hm(cur.time) + ' · หักจาก ' + esc(cur.charged.pkg) + ' (' + cur.charged.from + ' → ' + cur.charged.to + ' ชม.)</div>' +
-        '<div class="btns"><button class="btn" id="cancel">ปิด</button><button class="btn n" id="undo">↩️ ยกเลิกเทรน (คืนชั่วโมง)</button></div>');
-      box.querySelector('#cancel').onclick = closeSheet;
-      box.querySelector('#undo').onclick = async () => {
-        const pk = (c.pkgs || []).find(x => x.name === cur.charged.pkg); if (pk && pk.left != null) pk.left += 1;
-        delete cur.charged; await saveRef(); done(); api.say('reporter', 'คืนชั่วโมงให้ ' + esc(name) + ' แล้วครับ ↩️');
-      };
-      return;
-    }
+    const known = !!client(name), c = client(name) || { name, pkgs: [] };
+    const h = Progress.history(name, date);
     const suggest = cur ? cur.time : ((c.usual || {})[dow(scope === 'today' ? 0 : 1)] || '');
     let kind = cur ? cur.kind : 'PT', pkg = cur && cur.pkg ? cur.pkg : '';
-    const pk = (c.pkgs || []).map(p => p.name);
-    const box = sheet((client(name) ? memberCard(c, name) : '<h3>' + esc(name) + '</h3>') + '<div class="seg" id="kind">' + ['PT', '5ST', 'RA'].map(k => '<button type="button" data-k="' + k + '" class="' + (k === kind ? 'on' : '') + '">' + k + '</button>').join('') + '</div>' +
-      '<div id="pkgbox"></div><label class="f">' + (suggest && !cur ? 'เวลานัดปกติ (แก้ได้)' : 'กี่โมง') + '</label><input class="in" id="f-time" type="time" value="' + suggest + '">' + quickRow(suggest) +
-      '<div class="btns">' + (cur ? '<button class="btn n" id="del">เอาออก</button>' : '<button class="btn" id="cancel">ยกเลิก</button>') +
-      '<button class="btn" id="ok">' + (scope === 'today' ? '📅 นัดไว้' : '✔ ยืนยัน') + '</button>' + (scope === 'today' ? '<button class="btn y" id="train">🏋️ เทรนแล้ว</button>' : '') + '</div>');
-    const drawPkg = () => {
-      const b = box.querySelector('#pkgbox');
-      if (kind === 'RA' || !pk.length) { b.innerHTML = ''; return; }
-      b.innerHTML = '<label class="f">ตัดจากแพ็กเกจ</label><div class="seg" id="pkgseg">' + [''].concat(pk).map(x => '<button type="button" data-p="' + esc(x) + '" class="' + (x === pkg ? 'on' : '') + '">' + (esc(x) || 'อัตโนมัติ') + '</button>').join('') + '</div>';
-      b.querySelector('#pkgseg').onclick = e => { const t = e.target.closest('button'); if (!t) return; pkg = t.dataset.p; drawPkg(); };
-    };
+    const pkNames = (c.pkgs || []).map(p => p.name).filter(Boolean);
+    const isToday = scope === 'today';
+
+    // page 1: profile
+    const p1 = '<div class="mpage"><div class="mprof">' + avatar(c, name, true) +
+      '<div class="mname"><b>' + esc(name) + '</b>' + (c.code ? '<small>#' + esc(c.code) + '</small>' : '') +
+      (known ? '<div class="mbtns">' + (Platform.assets || Platform.mode === 'web' ? '<button class="btn sm" data-m="photo">📷 รูป</button>' : '') + '<button class="btn sm" data-m="edit">✏️ แก้ไข</button></div>' : '') + '</div></div>' +
+      '<div class="mdet"><div><small>เทรนเดือนนี้</small><b>' + h.month + '</b></div><div><small>ล่าสุด</small><b>' + (h.last ? T.rel(h.last) : '-') + '</b></div>' +
+      '<div><small>ชั่วโมงเหลือ</small><b>' + ((c.pkgs || []).some(p => p.left != null) ? (c.pkgs || []).reduce((s2, p) => s2 + Math.max(0, p.left || 0), 0) : '-') + '</b></div></div>' +
+      (c.note ? '<div class="mnote">📝 ' + esc(c.note) + '</div>' : '<div class="hint">ยังไม่มีโน้ต (เป้าหมาย/อาการบาดเจ็บ) · กด ✏️ แก้ไข</div>') +
+      '<div class="btns"><button class="btn b" data-m="next">แพ็กเกจ / เทรน ▶</button></div></div>';
+
+    // page 2: package · book · train
+    const trainBlock = !isToday ? '' : cur && cur.charged
+      ? '<div class="mtrain done">🏋️ เทรนแล้ว ' + hm(cur.time) + ' · หัก ' + esc(cur.charged.pkg) + ' (' + cur.charged.from + ' → ' + cur.charged.to + ')<button class="btn sm n" data-m="undo">↩️ ยกเลิก</button></div>'
+      : '<div class="mtrain"><span>วันนี้เทรนไหม?</span><button class="btn y" data-m="yes">✔ Yes</button><button class="btn n" data-m="no">✖ No</button></div>';
+    const hrsOpts = Object.keys(REF.prices).length ? Object.keys(REF.prices) : ['10', '20', '30', '50'];
+    const addPkg = !known ? '' : '<details class="fold" id="addpkg"><summary>➕ เพิ่มแพ็กเกจ</summary>' +
+      '<div class="seg" id="ap-tier">' + REF.tiers.map((t2, i) => '<button type="button" data-v="' + esc(t2) + '" class="' + (i === 0 ? 'on' : '') + '">' + esc(t2) + '</button>').join('') + '</div>' +
+      '<div class="seg" id="ap-hrs">' + hrsOpts.map((h2, i) => '<button type="button" data-v="' + h2 + '" class="' + (i === 2 || (hrsOpts.length < 3 && i === 0) ? 'on' : '') + '">' + h2 + '</button>').join('') + '</div>' +
+      '<div class="two"><div><label class="f">หมดอายุ</label><input class="in" type="date" id="ap-exp"></div><div><label class="f">ราคาขายจริง</label><input class="in" type="number" inputmode="numeric" id="ap-price"></div></div>' +
+      '<label class="f"><input type="checkbox" id="ap-sold" checked> นับเป็นยอดขายวันนี้</label>' +
+      '<div class="btns"><button class="btn y" data-m="addpkg">➕ เพิ่มแพ็กเกจ</button></div></details>';
+    const p2 = '<div class="mpage"><h4>📦 แพ็กเกจ</h4>' + pkgBoxes(c) + addPkg +
+      '<div class="seg" id="kind">' + ['PT', '5ST', 'RA'].map(k => '<button type="button" data-k="' + k + '" class="' + (k === kind ? 'on' : '') + '">' + k + '</button>').join('') + '</div>' +
+      (pkNames.length ? '<div class="seg" id="pkgseg">' + [''].concat(pkNames).map(x => '<button type="button" data-p="' + esc(x) + '" class="' + (x === pkg ? 'on' : '') + '">' + (esc(x) || 'หักอัตโนมัติ') + '</button>').join('') + '</div>' : '') +
+      '<h4>📅 Book</h4><div class="two"><input class="in" type="date" id="b-date" value="' + (scope === 'tmr' ? T.iso(T.addDays(T.fromIso(date), 1)) : T.iso(T.addDays(T.fromIso(date), 1))) + '"><input class="in" type="time" id="b-time" value="' + (suggest || '') + '"><button class="btn" data-m="book">จอง</button></div>' +
+      (isToday ? '<h4>🏋️ Train</h4>' + trainBlock : '<div class="btns"><button class="btn y" data-m="plan">✔ นัดพรุ่งนี้</button>' + (cur ? '<button class="btn n" data-m="del">เอาออก</button>' : '') + '</div>') +
+      '</div>';
+
+    const box = sheet('<div class="mtop"><button class="ic" data-m="prev">◀</button><span class="dots"><i class="on"></i><i></i></span><button class="ic" data-m="next">▶</button><button class="ic" data-m="close">✖</button></div>' +
+      '<div class="mpages" id="mpages">' + p1 + p2 + '</div>');
+    const pages = box.querySelector('#mpages');
+    const go = n => pages.scrollTo({ left: n * pages.clientWidth, behavior: 'smooth' });
+    pages.addEventListener('scroll', () => { const n = Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth)); box.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i === n)); });
+    if (page === 1) requestAnimationFrame(() => { pages.scrollLeft = pages.clientWidth; });
     box.querySelector('#kind').onclick = e => { const t = e.target.closest('button'); if (!t) return; kind = t.dataset.k;
-      if (kind === '5ST' && pk.includes('5ST')) pkg = '5ST'; else if (kind === 'PT' && pkg === '5ST') pkg = '';
-      box.querySelectorAll('#kind button').forEach(x => x.classList.toggle('on', x === t)); drawPkg(); };
-    drawPkg(); wireQuick(box);
-    const rowNow = () => ({ name, kind, time: box.querySelector('#f-time').value, pkg: kind === 'RA' ? '' : pkg });
-    box.querySelector('#ok').onclick = () => { const row = rowNow(); if (idx >= 0) list[idx] = row; else list.push(row); done(); };
-    const tr = box.querySelector('#train');
-    if (tr) tr.onclick = async () => {   // trained = deduct the real hour right now
-      const row = rowNow();
-      if (!row.time) { const d = new Date(); row.time = T.pad(d.getHours()) + ':' + T.pad(d.getMinutes()); }
-      let msg;
-      if (kind === 'RA') msg = 'บันทึก RA ' + esc(name) + ' แล้วครับ (RA ไม่หักชั่วโมง)';
-      else {
-        const pk = client(name) && pickPkg(c, pkg);
-        if (pk && pk.left != null) {
-          row.charged = { pkg: pk.name, from: pk.left, to: pk.left - 1 }; pk.left -= 1; await saveRef();
-          msg = '🏋️ หัก ' + esc(name) + ' · ' + esc(pk.name) + ': ' + row.charged.from + ' → <b>' + pk.left + '</b> ชม.' + (pk.left <= 2 ? '<br>⚠️ ใกล้หมดแล้ว ชวนต่อแพ็กเกจได้เลยครับ' : '');
-        } else msg = 'บันทึกว่าเทรนแล้ว แต่ ' + esc(name) + ' ยังไม่มียอดชั่วโมงให้หักครับ (ใส่ได้ที่ 👥 เมมเบอร์)';
+      if (kind === '5ST' && pkNames.includes('5ST')) pkg = '5ST'; else if (kind === 'PT' && pkg === '5ST') pkg = '';
+      box.querySelectorAll('#kind button').forEach(x => x.classList.toggle('on', x === t)); box.querySelectorAll('#pkgseg button').forEach(x => x.classList.toggle('on', x.dataset.p === pkg)); };
+    // add-package form: pick tier + hours, list price fills in
+    const apPrice = () => { const t2 = box.querySelector('#ap-tier .on'), h2 = box.querySelector('#ap-hrs .on'), inp = box.querySelector('#ap-price');
+      if (!t2 || !h2 || !inp) return; const r = REF.prices[h2.dataset.v]; const v = r ? r[REF.tiers.indexOf(t2.dataset.v)] : null; inp.value = v == null ? '' : v; };
+    ['#ap-tier', '#ap-hrs'].forEach(id => { const el = box.querySelector(id); if (el) el.onclick = e => { const t2 = e.target.closest('button'); if (!t2) return; el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === t2)); apPrice(); }; });
+    apPrice();
+    const ps = box.querySelector('#pkgseg');
+    if (ps) ps.onclick = e => { const t = e.target.closest('button'); if (!t) return; pkg = t.dataset.p; ps.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === t)); };
+
+    box.addEventListener('click', async e => {
+      const t = e.target.closest('[data-m]'); if (!t) return;
+      const m = t.dataset.m;
+      if (m === 'close') return closeSheet();
+      if (m === 'prev') return go(0);
+      if (m === 'next') return go(1);
+      if (m === 'edit') { const i = REF.list.indexOf(c); closeSheet(); return clientSheet(i); }
+      if (m === 'photo') return choosePhoto(c);
+      if (m === 'addpkg') {
+        const tier = box.querySelector('#ap-tier .on').dataset.v, hrs = Number(box.querySelector('#ap-hrs .on').dataset.v);
+        const exp = box.querySelector('#ap-exp').value, price = Number(box.querySelector('#ap-price').value) || 0;
+        let pname = tier + ' ' + hrs; if ((c.pkgs || []).some(p => p.name === pname)) pname += ' (' + T.nice(date, false) + ')';
+        c.pkgs = c.pkgs || []; c.pkgs.push({ name: pname, left: hrs, expires: exp });
+        await saveRef();
+        if (box.querySelector('#ap-sold').checked) {
+          const lp = (REF.prices[hrs] || [])[REF.tiers.indexOf(tier)];
+          S.today.sold.push({ name, tier, hrs, disc: lp != null && price ? Math.max(0, lp - price) : 0, list: lp == null ? null : lp, final: price || lp || 0, addPkg: false });
+          save();
+        }
+        api.refresh(); personSheet(scope, name, 1);
+        return api.say('reporter', '➕ เพิ่มแพ็กเกจ ' + esc(pname) + ' (' + hrs + ' ชม.) ให้ ' + esc(name) + ' แล้วครับ' + (box.querySelector('#ap-sold') && price ? ' · ยอดขาย ' + fmt(price) + ' บาท' : ''));
       }
-      if (idx >= 0) list[idx] = row; else list.push(row);
-      done(); api.say('reporter', msg);
-    };
-    if (cur) box.querySelector('#del').onclick = () => { list.splice(idx, 1); done(); }; else box.querySelector('#cancel').onclick = closeSheet;
+      if (m === 'book') return bookSession(name, kind, box.querySelector('#b-date').value, box.querySelector('#b-time').value);
+      if (m === 'plan') { const row = { name, kind, time: box.querySelector('#b-time').value || suggest, pkg: kind === 'RA' ? '' : pkg }; if (idx >= 0) list[idx] = row; else list.push(row); return done(); }
+      if (m === 'del') { list.splice(idx, 1); return done(); }
+      if (m === 'undo') {
+        const pk = (c.pkgs || []).find(x => x.name === cur.charged.pkg); if (pk && pk.left != null) pk.left += 1;
+        delete cur.charged; await saveRef(); done(); return api.say('reporter', 'คืนชั่วโมงให้ ' + esc(name) + ' แล้วครับ ↩️');
+      }
+      if (m === 'no') {
+        if (idx >= 0) list.splice(idx, 1);
+        done(); return api.say('reporter', 'บันทึกว่าวันนี้ ' + esc(name) + ' ไม่ได้เทรนครับ ไม่หักชั่วโมง');
+      }
+      if (m === 'yes') {   // trained = deduct the real hour right now
+        const d = new Date(), row = { name, kind, time: (cur && cur.time) || T.pad(d.getHours()) + ':' + T.pad(d.getMinutes()), pkg: kind === 'RA' ? '' : pkg };
+        let msg;
+        if (kind === 'RA') msg = 'บันทึก RA ' + esc(name) + ' แล้วครับ (RA ไม่หักชั่วโมง)';
+        else {
+          const pk = known && pickPkg(c, pkg);
+          if (pk && pk.left != null) {
+            row.charged = { pkg: pk.name, from: pk.left, to: pk.left - 1 }; pk.left -= 1; await saveRef();
+            msg = '🏋️ หัก ' + esc(name) + ' · ' + esc(pk.name) + ': ' + row.charged.from + ' → <b>' + pk.left + '</b> ชม.' + (pk.left <= 2 ? '<br>⚠️ ใกล้หมดแล้ว ชวนต่อแพ็กเกจได้เลยครับ' : '');
+          } else msg = 'บันทึกว่าเทรนแล้ว แต่ ' + esc(name) + ' ยังไม่มียอดชั่วโมงให้หักครับ (กด ✏️ แก้ไข เพื่อใส่)';
+        }
+        if (idx >= 0) list[idx] = row; else list.push(row);
+        done(); return api.say('reporter', msg);
+      }
+    });
   }
 
   function classSheet(scope, type) {
