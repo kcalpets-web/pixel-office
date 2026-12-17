@@ -4,7 +4,7 @@
 //    accepted page writes, so the page copies them to new documents it creates itself.
 (function (global) {
   'use strict';
-  const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: 'ฐานข้อมูลไม่ตอบภายใน ' + (ms / 1000) + ' วินาที' }), ms))]);
+  const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: 'ฐานข้อมูลไม่ตอบภายใน ' + (ms / 1000) + ' วินาที (อาจมีหน้าต่างขออนุญาตค้าง: ☰ → 🚪 ตั้งค่า → 🧹 ข้อมูล → 🔓)' }), ms))]);
   const DBX = {
     write(db, path, data, ms = 10000) { return timeout(db.doc(path).set(JSON.parse(JSON.stringify(data))), ms); },
     // read `path`; if missing, read `legacy`, copy it to `path` and return it

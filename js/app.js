@@ -197,7 +197,7 @@
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
   const auto = () => Store.data.settings.auto !== false;
-  const APPVER = '0.9.5';   // staff act first, report after
+  const APPVER = '0.9.6';   // staff act first, report after
 
   // ================= Google helpers =================
   let remote = [];   // events read from Google (not created by this app)
@@ -523,7 +523,9 @@
       '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>';
   };
   V.settingsRest = (arg, tab) => {
-    if (tab === 'data') return '<div class="card"><div class="body"><div class="hint">เวอร์ชัน ' + APPVER + ' · ' + (Platform.mode === 'claude' ? '☁ claude.ai (ฐานข้อมูล' + (Platform.db ? 'พร้อม' : 'ใช้ไม่ได้') + ')' : '📱 เว็บ (เก็บในเครื่อง)') + '</div><label class="f"><input type="checkbox" id="s-auto"' + (auto() ? ' checked' : '') + '> 🤖 ให้พนักงานทำเองเลย แล้วแจ้งทีหลัง (ไม่ถามยืนยันก่อน ยกเว้นการลบ)</label></div></div>' + V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
+    if (tab === 'data') return '<div class="card"><h3><span>🔐 สิทธิ์ของออฟฟิศ</span></h3><div class="body"><div id="perm-state" class="hint">กำลังตรวจ…</div>' +
+      '<div class="btns"><button class="btn b sm" data-act="perm-ask">🔓 ขออนุญาตทั้งหมด</button><button class="btn sm" data-act="perm-panel">⚙️ เมนูสิทธิ์</button><button class="btn sm" data-act="db-test">🧪 ทดสอบบันทึก</button></div></div></div>' +
+      '<div class="card"><div class="body"><div class="hint">เวอร์ชัน ' + APPVER + ' · ' + (Platform.mode === 'claude' ? '☁ claude.ai (ฐานข้อมูล' + (Platform.db ? 'พร้อม' : 'ใช้ไม่ได้') + ')' : '📱 เว็บ (เก็บในเครื่อง)') + '</div><label class="f"><input type="checkbox" id="s-auto"' + (auto() ? ' checked' : '') + '> 🤖 ให้พนักงานทำเองเลย แล้วแจ้งทีหลัง (ไม่ถามยืนยันก่อน ยกเว้นการลบ)</label></div></div>' + V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
       '<div class="btns"><button class="btn n" data-act="reset">ล้างข้อมูลทั้งหมด</button></div></div></div>';
     return '' +
       '<div class="card"><div class="body compact">' +
@@ -549,8 +551,18 @@
     UI.begin(); render(); UI.fit(el, render);
     if (el.scrollHeight > el.clientHeight + 1) { $('#app').classList.add('tight'); UI.begin(); render(); UI.fit(el, render); }
     const af = $('#view [autofocus]'); if (af) { af.focus(); af.select(); }
+    if (v === 'settings') fillPerms();
   }
   function refresh() { if (current !== 'add') show(current, currentArg); }
+  const claudeUse = n => (window.claude && claude.use) ? claude.use(n).catch(() => null) : Promise.resolve(null);
+  async function fillPerms() {
+    const el = document.getElementById('perm-state'); if (!el) return;
+    const pm = await claudeUse('permissions');
+    if (!pm) { el.textContent = 'โหมดเว็บ · ไม่มีระบบสิทธิ์'; return; }
+    try { const st = await pm.state(); const L = { granted: '✅', prompt: '❔ รอถาม', denied: '⛔ ปฏิเสธ', unavailable: '—' };
+      el.innerHTML = Object.keys(st).map(k => esc(k) + ': ' + (L[st[k]] || esc(st[k]))).join(' · ') || 'ไม่มีข้อมูล'; }
+    catch (e) { el.textContent = 'อ่านสิทธิ์ไม่ได้'; }
+  }
   // bubble size changed: re-fit the current view if it no longer fits (or now has spare room)
   let lastBubbleH = 0;
   function refit() {
@@ -613,6 +625,15 @@
       case 'prev': monthCursor.setMonth(monthCursor.getMonth() - 1); show('month'); break;
       case 'next': monthCursor.setMonth(monthCursor.getMonth() + 1); show('month'); break;
       case 'addday': show('add', { date: selDay }); break;
+      case 'perm-ask': { const pm = await claudeUse('permissions'); if (!pm) return say('secretary', 'ตรวจสิทธิ์ไม่ได้ในหน้านี้ค่ะ'); await pm.request(); return refresh(); }
+      case 'perm-panel': { const pm = await claudeUse('permissions'); try { await pm.manage(); } catch (e) { say('secretary', 'เปิดเมนูสิทธิ์ไม่ได้ค่ะ ลองกด ••• มุมขวาบนของหน้า แล้วหาเมนูสิทธิ์ (Permissions)'); } return refresh(); }
+      case 'db-test': {
+        if (!Platform.db) return say('secretary', 'ฐานข้อมูลใช้ไม่ได้ในหน้านี้ค่ะ');
+        const t0 = Date.now();
+        try { await DBX.write(Platform.db, 'office/ping', { at: new Date().toISOString() }); say('secretary', '✅ บันทึกได้ค่ะ (' + (Date.now() - t0) + ' ms)'); }
+        catch (e) { say('secretary', '⚠️ บันทึกไม่ได้ค่ะ: ' + esc(DBX.msg(e)) + '<br>ถ้ามีหน้าต่างขออนุญาตค้าง ให้กดอนุญาตก่อน แล้วลองใหม่'); }
+        return;
+      }
       case 'export': exportXlsx(); break;
       case 'restore': {
         const v = await say('archivist', 'กู้คืนข้อมูลกลับไปเป็นของวันที่ <b>' + T.nice(id) + '</b> ไหมครับ? ข้อมูลหลังจากนั้นจะหายนะครับ', [{ t: '↩️ กู้คืน', c: 'n', v: 'yes' }, { t: 'ไม่', v: 'no' }]);
