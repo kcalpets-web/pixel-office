@@ -23,6 +23,7 @@
     archivist: { cabinet: [[7.9, 1.2], [7.9, 0.95]] },
     notifier: { clock: [[1.7, 5.4], [5.0, 5.4], [5.0, 2.5], [4.6, 2.5], [4.6, 0.8], [4.25, 0.8]] },
     reporter: { door: [[6.9, 3.4], [5.9, 3.4], [5.9, 1.0], [0.7, 1.0], [0.7, 1.7]], board: [[6.9, 3.4], [5.9, 3.4], [5.9, 0.8]] },
+    accountant: { cooler: [[7.7, 6.45], [3.2, 6.45], [3.2, 8.7], [1.0, 8.7], [1.0, 8.4]], board: [[7.7, 6.45], [8.6, 6.45], [8.6, 3.4], [5.9, 3.4], [5.9, 0.8]] },
   };
   const SPEED = 2.4; // tiles per second
 
@@ -46,9 +47,10 @@
   // run a job for one staff member: walk there, do it, walk back (one job at a time each)
   function job(id, place, fn) {
     const a = A[id];
+    a.jobs = (a.jobs || 0) + 1;
     const run = a.busy.then(async () => {
       if (place) await goTo(id, place);
-      try { return await fn(); } finally { if (place) await goHome(id); }
+      try { return await fn(); } finally { if (place) await goHome(id); a.jobs--; }
     });
     a.busy = run.catch(() => {});
     return run;
@@ -160,6 +162,7 @@
   let sayToken = 0;
   function say(id, html, buttons) {
     const my = ++sayToken;
+    lastTalk = Date.now();
     speaker = id;
     const who = $('#who');
     who.className = 'who ' + id;
@@ -184,6 +187,7 @@
     });
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
+  const auto = () => Store.data.settings.auto !== false;   // staff act first, report after
 
   // ================= Google helpers =================
   let remote = [];   // events read from Google (not created by this app)
@@ -232,7 +236,7 @@
     return job('secretary', 'calendar', async () => {
       const isEdit = !!draft.id;
       const google = GCal.connected();
-      const v = await say('secretary', (isEdit ? 'ขอแก้รายการนี้นะคะ' : 'ขอลงรายการนี้นะคะ') +
+      const v = auto() ? 'yes' : await say('secretary', (isEdit ? 'ขอแก้รายการนี้นะคะ' : 'ขอลงรายการนี้นะคะ') +
         (google ? ' (ลง Google Calendar ด้วย)' : ' (เก็บในเครื่อง)') + '<br>' + describe(draft),
         [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✏ แก้', v: 'edit' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }]);
       if (v === 'edit') { show('add', draft); return say('secretary', 'แก้ได้เลยค่ะ แล้วกดส่งมาใหม่นะคะ'); }
@@ -269,7 +273,7 @@
     const pending = Store.data.events.filter(e => !e.gid && e.date >= today());
     if (!pending.length) return say('secretary', 'ทุกรายการลง Google ครบแล้วค่ะ ✅');
     return job('secretary', 'calendar', async () => {
-      const v = await say('secretary', 'มี <b>' + pending.length + '</b> รายการที่ยังไม่ได้ลง Google ค่ะ<br>' +
+      const v = auto() ? 'yes' : await say('secretary', 'มี <b>' + pending.length + '</b> รายการที่ยังไม่ได้ลง Google ค่ะ<br>' +
         pending.slice(0, 5).map(e => '• ' + esc(e.title) + ' (' + T.rel(e.date) + ')').join('<br>') + (pending.length > 5 ? '<br>…' : '') + '<br>ลงทั้งหมดเลยไหมคะ?', YES);
       if (v !== 'yes') return say('secretary', 'ไว้ก่อนค่ะ');
       let ok = 0;
@@ -301,6 +305,9 @@
     if (c.soonDue.length) s += '<br>⏰ เดดไลน์ใน 3 วัน <b>' + c.soonDue.length + '</b> งาน';
     const ca = Report.alerts ? Report.alerts() : [];
     if (ca.length) s += '<br>⚠️ ลูกค้าชั่วโมง/แพ็กเกจใกล้หมด <b>' + ca.length + '</b> คน (ดูที่ 📊 → 📈 เป้า)';
+    const cl = checkConflicts();
+    if (cl.length) s += '<br>⚠️ ' + nm('secretary') + 'เจอนัดชน/นอกกะ <b>' + cl.length + '</b> รายการ (แท็บ ⚠️ เช็ก)';
+    if (autoSnapped) s += '<br>🗄️ ' + nm('archivist') + 'สำรองข้อมูลประจำสัปดาห์ให้แล้ว';
     const lb = Store.data.lastBackup;
     if (Store.data.events.length && (!lb || (Date.now() - new Date(lb)) > 7 * 864e5)) s += '<br>🗄️ ไม่ได้สำรองมา' + (lb ? 'เกิน 7 วันแล้ว' : 'เลย') + ' ให้' + nm('archivist') + 'เก็บแฟ้มไหม?';
     return say('notifier', s);
@@ -422,9 +429,10 @@
     const next = ev.filter(e => e.date > t && e.date <= wk).map(e => [e, 0]).concat(remote.filter(r => r.date > t && r.date <= wk).map(r => [r, 1]))
       .sort((a, b) => (a[0].date + (a[0].time || '99')).localeCompare(b[0].date + (b[0].time || '99')));
     const pending = ev.filter(e => !e.gid && e.date >= t).length;
-    const tabs = [['tod', '📋 วันนี้ ' + tod.length], ['next', '🗓️ 7 วัน ' + next.length]].concat(late.length ? [['late', '⚠️ เลย ' + late.length]] : []);
-    let tab = UI.get('today', 'tod'); if (tab === 'late' && !late.length) tab = 'tod';
-    const rows = tab === 'late' ? late.map(e => row(e)) : (tab === 'next' ? next : tod).map(([e, r]) => row(e, r));
+    const clash = checkConflicts();
+    const tabs = [['tod', '📋 วันนี้ ' + tod.length], ['next', '🗓️ 7 วัน ' + next.length]].concat(late.length ? [['late', '⏰ เลย ' + late.length]] : []).concat(clash.length ? [['clash', '⚠️ เช็ก ' + clash.length]] : []);
+    let tab = UI.get('today', 'tod'); if ((tab === 'late' && !late.length) || (tab === 'clash' && !clash.length)) tab = 'tod';
+    const rows = tab === 'clash' ? clash.map(x => '<div class="row"><div class="x">' + x + '</div></div>') : tab === 'late' ? late.map(e => row(e)) : (tab === 'next' ? next : tod).map(([e, r]) => row(e, r));
     return '<div class="card fill">' + UI.tabs('today', tabs, tab) + UI.list('today-' + tab, rows) + '</div>' +
       (pending && Store.data.settings.clientId ? '<button class="btn b" data-act="sync" style="width:100%">☁ ลงรายการที่ค้าง (' + pending + ') ใน Google</button>' : '');
   };
@@ -469,7 +477,9 @@
       '<div>มีทั้งหมด <b>' + Store.data.events.length + '</b> รายการ</div>' +
       '<div class="hint">สำรองล่าสุด: ' + (lb ? new Date(lb).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่เคย') + '</div>' +
       '<div class="btns"><button class="btn y" data-act="export">⬇ ดาวน์โหลด Excel</button><button class="btn" data-act="import">⬆ นำเข้า Excel</button></div>' +
-      '<div class="hint">ไฟล์ .xlsx เปิดได้ทั้ง Excel และ Google Sheets · แก้ในไฟล์แล้วนำเข้ากลับได้ (อย่าลบคอลัมน์ id)</div></div></div>';
+      '<div class="hint">ไฟล์ .xlsx เปิดได้ทั้ง Excel และ Google Sheets · แก้ในไฟล์แล้วนำเข้ากลับได้ (อย่าลบคอลัมน์ id)</div></div></div>' +
+      (Platform.db ? '<div class="card fill"><h3><span>🗂️ สำเนาอัตโนมัติ (ทุกสัปดาห์)</span></h3>' +
+        UI.list('snaps', snapIds.slice().reverse().map(id => '<div class="row"><div class="x"><span>' + T.nice(id) + '</span><small>' + T.rel(id) + '</small></div><button class="btn sm" data-act="restore" data-id="' + id + '">↩️ กู้คืน</button></div>'), 'ยังไม่มีสำเนา') + '</div>' : '');
   };
 
   V.remind = () => {
@@ -503,7 +513,7 @@
       '<div class="hint">ทำ Client ID ครั้งเดียว ดูวิธีใน SETUP-GOOGLE.md · แอปขอสิทธิ์แค่ "จัดการนัดในปฏิทิน" · ต้องกดเชื่อมใหม่ทุกครั้งที่เปิดแอป</div></div></div>';
   };
   V.settingsRest = (arg, tab) => {
-    if (tab === 'data') return V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
+    if (tab === 'data') return '<div class="card"><div class="body"><label class="f"><input type="checkbox" id="s-auto"' + (auto() ? ' checked' : '') + '> 🤖 ให้พนักงานทำเองเลย แล้วแจ้งทีหลัง (ไม่ถามยืนยันก่อน ยกเว้นการลบ)</label></div></div>' + V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
       '<div class="btns"><button class="btn n" data-act="reset">ล้างข้อมูลทั้งหมด</button></div></div></div>';
     return '' +
       '<div class="card"><div class="body compact">' +
@@ -594,6 +604,17 @@
       case 'next': monthCursor.setMonth(monthCursor.getMonth() + 1); show('month'); break;
       case 'addday': show('add', { date: selDay }); break;
       case 'export': exportXlsx(); break;
+      case 'restore': {
+        const v = await say('archivist', 'กู้คืนข้อมูลกลับไปเป็นของวันที่ <b>' + T.nice(id) + '</b> ไหมครับ? ข้อมูลหลังจากนั้นจะหายนะครับ', [{ t: '↩️ กู้คืน', c: 'n', v: 'yes' }, { t: 'ไม่', v: 'no' }]);
+        if (v !== 'yes') return;
+        try {
+          const snap = await Platform.db.doc('backups/' + id).get(); const d = snap.data() || {};
+          for (const k of Object.keys(d.office || {})) await Platform.db.doc('office/' + k).set(d.office[k]);
+          for (const k of Object.keys(d.money || {})) await Platform.db.doc('money/' + k).set(d.money[k]);
+          say('archivist', 'กู้คืนแล้วครับ กำลังโหลดใหม่…'); setTimeout(() => location.reload(), 900);
+        } catch (e) { say('archivist', 'กู้คืนไม่สำเร็จครับ<br><small>' + esc(e.message || '') + '</small>'); }
+        break;
+      }
       case 'import': $('#file').click(); break;
       case 'summary': summary(); break;
       case 'morning': {
@@ -601,7 +622,7 @@
         Store.data.settings.morning = t; Store.save();
         if (!(await needGoogle('notifier'))) return;
         job('notifier', 'clock', async () => {
-          const v = await say('notifier', (Store.data.gcal.morningId ? 'ขอย้ายเวลา' : 'ขอสร้าง') + 'นัด "☀️ สรุปงานวันนี้" ใน Google Calendar<br>ทุกวัน เวลา <b>' + t + '</b> พร้อมเด้งเตือนนะจ้า ตกลงไหม?', YES);
+          const v = auto() ? 'yes' : await say('notifier', (Store.data.gcal.morningId ? 'ขอย้ายเวลา' : 'ขอสร้าง') + 'นัด "☀️ สรุปงานวันนี้" ใน Google Calendar<br>ทุกวัน เวลา <b>' + t + '</b> พร้อมเด้งเตือนนะจ้า ตกลงไหม?', YES);
           if (v !== 'yes') return say('notifier', 'ไว้ก่อนนะจ้า');
           try {
             const url = location.href.split('#')[0];
@@ -633,6 +654,7 @@
       }
     }
   });
+  $('#view').addEventListener('change', ev => { if (ev.target.id === 's-auto') { Store.data.settings.auto = ev.target.checked; Store.save(); say('secretary', ev.target.checked ? 'ต่อไปพวกเราจะทำเองแล้วแจ้งทีหลังนะคะ 🤖' : 'ต่อไปจะถามก่อนทุกครั้งค่ะ'); } });
   $('#view').addEventListener('click', ev => Report.onClick(ev));
   $('#view').addEventListener('click', ev => Money.onClick(ev));
   $('#view').addEventListener('change', ev => Money.onInput(ev));
@@ -662,6 +684,61 @@
     if (hi) say(hi[0], hi[1]); else summary();
   }));
 
+  // ================= office life =================
+  // idle walks: a free staff member wanders to one of their spots now and then
+  let lastTalk = Date.now();
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setInterval(() => {
+    if (calm || document.hidden || Date.now() - lastTalk < 8000 || Math.random() < 0.2) return;
+    const free = Object.keys(ROUTES).filter(id => !A[id].jobs && A[id].sit && !A[id].path.length);
+    if (!free.length) return;
+    const id = free[Math.floor(Math.random() * free.length)], places = Object.keys(ROUTES[id]);
+    job(id, places[Math.floor(Math.random() * places.length)], () => new Promise(r => setTimeout(r, 1500 + Math.random() * 2500)));
+  }, 9000);
+
+  // กฐิน: overlapping appointments and work outside the shift (next 7 days)
+  function checkConflicts() {
+    const t = today(), end = T.iso(T.addDays(new Date(), 7));
+    const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+    const all = remote.concat(Store.data.events).filter(e => e.time && e.date >= t && e.date <= end);
+    const byDay = {}, out = [];
+    all.forEach(e => { (byDay[e.date] = byDay[e.date] || []).push(e); });
+    Object.keys(byDay).sort().forEach(d => {
+      const list = byDay[d], shift = list.find(e => /^Shift\s/i.test(e.title));
+      const sm = shift && shift.title.match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+      const items = list.filter(e => e !== shift).map(e => ({ e, s: toMin(e.time), f: e.end ? toMin(e.end) : toMin(e.time) + 60 })).sort((a, b) => a.s - b.s);
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length && items[j].s < items[i].f; j++)
+        out.push('⚠️ ' + T.rel(d) + ' ' + items[i].e.time + ' ' + esc(items[i].e.title) + ' <b>ชน</b> ' + items[j].e.time + ' ' + esc(items[j].e.title));
+      if (sm) {
+        const a = +sm[1] * 60 + +sm[2], b = +sm[3] * 60 + +sm[4];
+        items.filter(x => /^(PT|5ST|RA|คลาส|FW)/i.test(x.e.title)).forEach(x => {
+          if (x.s < a || x.s >= b) out.push('🕘 ' + T.rel(d) + ' ' + x.e.time + ' ' + esc(x.e.title) + ' <b>นอกกะ</b> (' + sm[0] + ')');
+        });
+      }
+    });
+    return out;
+  }
+
+  // มะยม: weekly snapshot of the office data inside the database
+  let snapIds = [], autoSnapped = false;
+  async function weeklySnapshot() {
+    const db = Platform.db; if (!db) return;
+    try {
+      snapIds = (await db.collection('backups').get()).docs.map(d => d.id).sort();
+      const last = snapIds[snapIds.length - 1];
+      if (last && Date.now() - T.fromIso(last) < 7 * 864e5) return;
+      const data = { at: new Date().toISOString(), office: {}, money: {} };
+      (await db.collection('office').get()).docs.forEach(d => { data.office[d.id] = d.data(); });
+      (await db.collection('money').get()).docs.forEach(d => { data.money[d.id] = d.data(); });
+      await db.doc('backups/' + today()).set(data);
+      snapIds.push(today());
+      while (snapIds.length > 8) await db.doc('backups/' + snapIds.shift()).delete().catch(() => {});
+      Store.data.lastBackup = new Date().toISOString(); Store.save();
+      autoSnapped = true;
+      job('archivist', 'cabinet', () => new Promise(r => setTimeout(r, 1800)));
+    } catch (e) { /* try again next time */ }
+  }
+
   // ================= boot =================
   tickClock(); setInterval(tickClock, 15e3);
   show('today');
@@ -670,10 +747,11 @@
     await Platform.ready;
     if (Platform.mcp) { GCalMCP.attach(Platform.mcp); Object.assign(GCal, GCalMCP); }
     if (Platform.db) await Store.attachDb(Platform.db);
-    await Report.init({ say, job, show, refresh, esc, YES, nm }, Platform.db);
+    await Report.init({ say, job, show, refresh, esc, YES, nm, auto }, Platform.db);
     const recur = await Money.init({ say, show, refresh, esc, YES }, Platform.db);
     tickClock(); show(current, currentArg);
     if (recur && recur.length) say('accountant', 'ถึงกำหนดรายจ่ายประจำ จดให้แล้วค่ะ: ' + recur.map(r => esc(r.name)).join(', '));
+    await weeklySnapshot();
     if (Money.pending) await Money.ask();
     summary();
     if (GCal.connected()) { await pullGoogle(); refresh(); summary(); }

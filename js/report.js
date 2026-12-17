@@ -346,7 +346,8 @@
     const job = api.job, say = api.say;
     return job('reporter', 'board', async () => {
       const n = nums();
-      let v = await say('reporter', 'ส่งรายงานวันที่ <b>' + ddmmyy() + '</b> นะครับ<br>สอน ' + n.con + ' · RA ' + n.ra + ' · ขาย ' + fmt(n.sold) + ' บาท · นัดพรุ่งนี้ ' + n.bk, api.YES);
+      const auto = api.auto();
+      let v = auto ? 'yes' : await say('reporter', 'ส่งรายงานวันที่ <b>' + ddmmyy() + '</b> นะครับ<br>สอน ' + n.con + ' · RA ' + n.ra + ' · ขาย ' + fmt(n.sold) + ' บาท · นัดพรุ่งนี้ ' + n.bk, api.YES);
       if (v !== 'yes') return say('reporter', 'ยังไม่ส่งครับ');
       let prev = null;
       if (db) {
@@ -385,7 +386,8 @@
         if (db) await db.doc('reports/' + date).update({ status: 'done' }).catch(() => {});
         return say('reporter', 'ส่งรายงานแล้วครับ ✅<br>' + (lines.join('<br>') || 'ไม่มีอะไรต้องแก้ในปฏิทิน'));
       }
-      v = await say('reporter', 'ส่งรายงานแล้วครับ ✅ ต่อไปผมจะทำตามนี้:<br><div class="plan">' + lines.join('<br>') + '</div>ยืนยันไหมครับ?', api.YES);
+      if (auto) say('reporter', 'ส่งรายงานแล้วครับ ✅ กำลังอัปเดตให้…<div class="plan">' + lines.join('<br>') + '</div>');
+      v = auto ? 'yes' : await say('reporter', 'ส่งรายงานแล้วครับ ✅ ต่อไปผมจะทำตามนี้:<br><div class="plan">' + lines.join('<br>') + '</div>ยืนยันไหมครับ?', api.YES);
       if (v !== 'yes') return say('reporter', 'รายงานส่งแล้ว แต่ยังไม่แก้ปฏิทิน/ชั่วโมงครับ กดส่งใหม่ได้ทุกเมื่อ');
       // ---- apply ----
       const errs = [];
@@ -401,7 +403,7 @@
       }
       if (db) await db.doc('reports/' + date).update({ status: 'done', applied: already || { at: new Date().toISOString(), deduct: deduct.filter(d => !d.skip) } }).catch(() => {});
       api.refresh();
-      say('reporter', errs.length ? 'ทำเสร็จบางส่วนครับ ⚠️<br><small>' + errs.map(esc).join('<br>') + '</small>' : 'เรียบร้อยครับ ✨ ปฏิทินและชั่วโมงลูกค้าอัปเดตแล้ว เลิกงานได้เลย 🙌');
+      say('reporter', (errs.length ? 'ทำเสร็จบางส่วนครับ ⚠️<br><small>' + errs.map(esc).join('<br>') + '</small>' : 'เรียบร้อยครับ ✨ เลิกงานได้เลย 🙌') + (auto ? '<div class="plan">ที่ทำให้แล้ว:<br>' + lines.join('<br>') + '</div>' : ''));
     });
   }
 
@@ -521,7 +523,18 @@
     const t = ev.target;
     if (t.id === 'r-date') { date = t.value || T.iso(new Date()); load(); api.refresh(); autoPrefill(); return; }
   }
+  // a draft prepared by the background task (drafts/<date>) wins over a fresh calendar read
+  async function loadDraft() {
+    if (!db || S.pre || S.today.pt.length || S.today.cls.length) return false;
+    try {
+      const snap = await db.doc('drafts/' + date).get(); if (!snap.exists) return false;
+      const d = snap.data() || {};
+      ['today', 'tmr'].forEach(sc => ['pt', 'cls', 'other'].forEach(k => { if (d[sc] && Array.isArray(d[sc][k])) S[sc][k] = d[sc][k]; }));
+      S.pre = true; save(); return true;
+    } catch (e) { return false; }
+  }
   async function autoPrefill() {
+    if (await loadDraft()) { api.refresh(); return api.say('reporter', 'ผมเตรียมรายงานวันนี้ไว้ให้แล้วครับ 📋 ตรวจทีละขั้นแล้วกดส่งได้เลย'); }
     if (S.pre || !GCal.connected()) return;
     try { const n = await prefill(false); if (n) { api.refresh(); api.say('reporter', 'ดึงนัดจากปฏิทินมาให้ ' + n + ' รายการแล้วครับ ตรวจแล้วแก้ได้เลย'); } } catch (e) { /* manual button still works */ }
   }

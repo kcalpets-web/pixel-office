@@ -8,7 +8,7 @@
     ver: 1,
     events: [],          // {id,title,kind:'meet'|'due',date:'YYYY-MM-DD',time:'HH:MM'|'',note,remind:[min],done,gid,updated}
     names: {},           // staffId -> custom name
-    settings: { morning: '07:30', remind: [60, 1440], clientId: '' },
+    settings: { morning: '07:30', remind: [60, 1440], clientId: '', auto: true },
     gcal: { morningId: '', email: '' },
     lastBackup: '',
   };
