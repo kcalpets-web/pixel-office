@@ -180,7 +180,7 @@
   function pickPkg(c, pkgName) { return (pkgName && (c.pkgs || []).find(x => x.name === pkgName)) || activePkgs(c)[0]; }
 
   async function choosePhoto(c) {
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; document.body.appendChild(inp); inp.addEventListener('change', () => setTimeout(() => inp.remove(), 1000));
     inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
       try {
@@ -540,7 +540,8 @@
         await db.doc('reports/' + date).set({ date, fluke: buildFluke(), detail: buildText(), data: JSON.stringify({ today: S.today, tmr: S.tmr, mtd: mtd() }),
           sentAt: new Date().toISOString(), status: 'new', applied: prev && prev.applied ? prev.applied : null });
       } else {
-        lsSet('po_sent_' + date, { fluke: buildFluke(), detail: buildText(), sentAt: new Date().toISOString() });
+        prev = lsGet('po_sent_' + date, null);
+        lsSet('po_sent_' + date, { fluke: buildFluke(), detail: buildText(), sentAt: new Date().toISOString(), applied: prev && prev.applied ? prev.applied : null });
       }
       Progress.putDay(date, Object.assign({ tmr: S.tmr }, S.today));
       // ---- plan the follow-up ----
@@ -587,6 +588,7 @@
         try { await GCal.updateRaw(c.id, { description: c.text }); } catch (e) { errs.push(c.title + ': ' + e.message); }
       }
       if (db) await db.doc('reports/' + date).update({ status: 'done', applied: already || { at: new Date().toISOString(), deduct: deduct.filter(d => !d.skip) } }).catch(() => {});
+      else { const ls = lsGet('po_sent_' + date, {}); ls.applied = already || { at: new Date().toISOString() }; lsSet('po_sent_' + date, ls); }
       api.refresh();
       say('reporter', (errs.length ? 'ทำเสร็จบางส่วนครับ ⚠️<br><small>' + errs.map(esc).join('<br>') + '</small>' : 'เรียบร้อยครับ ✨ เลิกงานได้เลย 🙌') + (auto ? '<div class="plan">ที่ทำให้แล้ว:<br>' + lines.join('<br>') + '</div>' : ''));
     });

@@ -15,9 +15,9 @@
 ## ⚠️ ฐานข้อมูล
 - เอกสารที่สร้างจากฝั่ง Claude (ArtifactData) แอปเขียนทับไม่ได้ (write ค้าง) → แอปใช้เอกสารที่สร้างเองเสมอ: `office/members` ← `office/clients`, `office/goals` ← `office/months`, `office/rates` ← `office/pay` (`DBX.migrate` คัดลอกครั้งแรก) · ทุกการเขียนผ่าน `DBX.write` (timeout 10 วิ) · **อย่าสร้างเอกสารใหม่ให้แอปจากฝั่ง Claude** ถ้าจำเป็นให้เขียนลงเอกสารที่แอปสร้างแล้ว
 
-## 2 โหมด
-- **claude.ai artifact (ตัวหลัก):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/members`, `office/goals`, `office/rates`, `office/money`, `money/*`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads` + `assets` (รูปเมมเบอร์)
-- **GitHub Pages:** localStorage + Google sign-in ด้วย Client ID ของผู้ใช้ (บังเอิญใช้ได้แบบในเครื่องเท่านั้น)
+## 2 โหมด (ผู้ใช้เลือกใช้ GitHub Pages เป็นหลักตั้งแต่ v1.0)
+- **GitHub Pages (ตัวหลัก):** localStorage คีย์ `po_*` · ย้าย/สำรองด้วย ☰ → ตั้งค่า → 🧹 ข้อมูล → 📦 สำรอง/นำเข้า (.json) · ไฟล์ข้อมูลผู้ใช้ห้ามเข้า repo
+- **claude.ai artifact (สำรอง):** `python3 tools/build_artifact.py` → `dist/office-artifact.html` → publish · ใช้ db (`office/state`, `office/members`, `office/goals`, `office/rates`, `office/money`, `money/*`, `reports/*`) + Google Calendar ผ่าน connector (`mcp`) + `downloads` + `assets` (รูปเมมเบอร์)
 
 ## กฎ
 1. ตอบภาษาไทย สั้น ตรง อ่านบนมือถือ · งานภาพส่งภาพให้ดูก่อน

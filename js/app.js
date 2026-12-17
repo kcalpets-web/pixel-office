@@ -197,7 +197,7 @@
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
   const auto = () => Store.data.settings.auto !== false;
-  const APPVER = '0.9.6';   // staff act first, report after
+  const APPVER = '1.0.0';   // staff act first, report after
 
   // ================= Google helpers =================
   let remote = [];   // events read from Google (not created by this app)
@@ -525,6 +525,8 @@
   V.settingsRest = (arg, tab) => {
     if (tab === 'data') return '<div class="card"><h3><span>🔐 สิทธิ์ของออฟฟิศ</span></h3><div class="body"><div id="perm-state" class="hint">กำลังตรวจ…</div>' +
       '<div class="btns"><button class="btn b sm" data-act="perm-ask">🔓 ขออนุญาตทั้งหมด</button><button class="btn sm" data-act="perm-panel">⚙️ เมนูสิทธิ์</button><button class="btn sm" data-act="db-test">🧪 ทดสอบบันทึก</button></div></div></div>' +
+      '<div class="card"><h3><span>📦 ย้าย/สำรองข้อมูลทั้งหมด</span></h3><div class="body"><div class="btns"><button class="btn y sm" data-act="full-export">⬇ สำรองทั้งหมด (.json)</button><button class="btn sm" data-act="full-import">⬆ นำเข้า (.json)</button></div>' +
+      '<div class="hint">ใช้ย้ายข้อมูลข้ามเครื่องหรือเก็บสำรอง · การนำเข้าจะแทนที่ข้อมูลเดิมในเครื่องนี้</div></div></div>' +
       '<div class="card"><div class="body"><div class="hint">เวอร์ชัน ' + APPVER + ' · ' + (Platform.mode === 'claude' ? '☁ claude.ai (ฐานข้อมูล' + (Platform.db ? 'พร้อม' : 'ใช้ไม่ได้') + ')' : '📱 เว็บ (เก็บในเครื่อง)') + '</div><label class="f"><input type="checkbox" id="s-auto"' + (auto() ? ' checked' : '') + '> 🤖 ให้พนักงานทำเองเลย แล้วแจ้งทีหลัง (ไม่ถามยืนยันก่อน ยกเว้นการลบ)</label></div></div>' + V.backup() + '<div class="card"><h3><span>🧹 ล้างข้อมูล</span></h3><div class="body"><div class="hint">สำรองเป็น Excel ก่อนล้างนะ</div>' +
       '<div class="btns"><button class="btn n" data-act="reset">ล้างข้อมูลทั้งหมด</button></div></div></div>';
     return '' +
@@ -633,6 +635,33 @@
         try { await DBX.write(Platform.db, 'office/ping', { at: new Date().toISOString() }); say('secretary', '✅ บันทึกได้ค่ะ (' + (Date.now() - t0) + ' ms)'); }
         catch (e) { say('secretary', '⚠️ บันทึกไม่ได้ค่ะ: ' + esc(DBX.msg(e)) + '<br>ถ้ามีหน้าต่างขออนุญาตค้าง ให้กดอนุญาตก่อน แล้วลองใหม่'); }
         return;
+      }
+      case 'full-export': {
+        const data = { kind: 'pixel-office', ver: 1, at: new Date().toISOString(), local: {} };
+        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('po_')) data.local[k] = localStorage.getItem(k); } } catch (e) { /* ignore */ }
+        const name = 'pixel-office-all-' + today() + '.json', text = JSON.stringify(data);
+        if (Platform.dl) { try { await Platform.dl.save({ filename: name, data: text }); } catch (e) { return; } }
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+        say('archivist', 'สำรองข้อมูลทั้งหมดแล้วครับ 📦 เก็บไฟล์ไว้ในที่ปลอดภัยนะครับ');
+        break;
+      }
+      case 'full-import': {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.hidden = true; document.body.appendChild(inp); inp.addEventListener('change', () => setTimeout(() => inp.remove(), 1000));
+        inp.onchange = async () => {
+          const f = inp.files[0]; if (!f) return;
+          let d; try { d = JSON.parse(await f.text()); } catch (e) { return say('archivist', 'ไฟล์นี้อ่านไม่ได้ครับ'); }
+          if (!d || d.kind !== 'pixel-office' || !d.local) return say('archivist', 'ไฟล์นี้ไม่ใช่ข้อมูลของออฟฟิศครับ');
+          const n = Object.keys(d.local).length;
+          const v = await say('archivist', 'นำเข้าข้อมูล ' + n + ' ชุด จากไฟล์ <small>' + esc(f.name) + '</small> ไหมครับ? ข้อมูลเดิมในเครื่องนี้จะถูกแทนที่', [{ t: '⬆ นำเข้า', c: 'n', v: 'yes' }, { t: 'ไม่', v: 'no' }]);
+          if (v !== 'yes') return;
+          try {
+            Object.keys(localStorage).filter(k => k.startsWith('po_')).forEach(k => localStorage.removeItem(k));
+            Object.keys(d.local).forEach(k => { if (k.startsWith('po_')) localStorage.setItem(k, d.local[k]); });
+          } catch (e) { return say('archivist', 'บันทึกในเครื่องไม่ได้ครับ<br><small>' + esc(e.message) + '</small>'); }
+          say('archivist', 'นำเข้าแล้วครับ ✅ กำลังโหลดใหม่…'); setTimeout(() => location.reload(), 900);
+        };
+        inp.click();
+        break;
       }
       case 'export': exportXlsx(); break;
       case 'restore': {
