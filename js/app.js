@@ -197,7 +197,7 @@
   }
   const YES = [{ t: '✔ ยืนยัน', c: 'y', v: 'yes' }, { t: '✖ ยกเลิก', c: 'n', v: 'no' }];
   const auto = () => Store.data.settings.auto !== false;
-  const APPVER = '0.9.4';   // staff act first, report after
+  const APPVER = '0.9.5';   // staff act first, report after
 
   // ================= Google helpers =================
   let remote = [];   // events read from Google (not created by this app)
@@ -670,6 +670,7 @@
   $('#view').addEventListener('change', ev => Money.onInput(ev));
   $('#view').addEventListener('keydown', ev => Money.onInput(ev));
   $('#view').addEventListener('change', ev => Report.onInput(ev));
+  $('#view').addEventListener('input', ev => { if (ev.target.id === 'c-new') Report.onInput(ev); });
   $('#view').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'q') { ev.preventDefault(); $('[data-act="parse"]').click(); } });
 
   // ---------- nav + drawer ----------

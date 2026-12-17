@@ -2,7 +2,7 @@
 // without scrolling, and small segmented tabs.
 (function (global) {
   'use strict';
-  const START = 12;
+  const START = 24;
   const UI = {
     per: {},      // rows per page, per list key
     pg: {},       // current page, per list key

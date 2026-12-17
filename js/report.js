@@ -474,10 +474,22 @@
   }
 
   // ---------- clients (packages & hours) ----------
+  let memberQ = '';
   function clientsView() {
-    const rows = REF.list.map((c, i) => '<div class="row"><div class="x"><span>' + esc(c.name) + '</span><small>' + (esc(hoursText(c)) || 'ยังไม่มียอดชั่วโมง') + '</small></div><button class="ic" data-r="cedit" data-v="' + i + '">✏️</button></div>');
-    return '<div class="card"><div class="body compact"><div class="two"><input class="in" id="c-new" placeholder="ชื่อเมมเบอร์ใหม่"><button class="btn y" data-r="addclient">+ เพิ่มเมมเบอร์</button></div></div></div>' +
-      '<div class="card fill"><h3><span>👥 เมมเบอร์ ' + REF.list.length + ' คน</span><button class="btn sm" data-r="tab" data-v="today">← เช็กอิน</button></h3>' + UI.list('clients', rows) + '</div>';
+    const now = T.iso(new Date()), soon = T.iso(T.addDays(new Date(), 7)), q = memberQ.trim().toLowerCase();
+    const list = REF.list.map((c, i) => ({ c, i })).filter(x => !q || x.c.name.toLowerCase().includes(q) || String(x.c.code || '').includes(q))
+      .sort((x, y) => x.c.name.localeCompare(y.c.name));
+    const tile = ({ c, i }) => {
+      const act = (c.pkgs || []).filter(p => p.left != null);
+      const left = act.reduce((s2, p) => s2 + Math.max(0, p.left), 0);
+      const exp = activePkgs(c).map(p => p.expires).filter(Boolean)[0] || '';
+      const warn = (act.length && left <= 2) || (exp && exp <= soon);
+      return '<button class="mtile' + (warn ? ' warn' : '') + '" data-r="cedit" data-v="' + i + '">' + avatar(c, c.name) +
+        '<span class="mt"><b>' + esc(c.name) + '</b><small>' + (act.length ? left + ' ชม.' : 'ไม่มีชม.') + (exp ? ' · ' + (exp < now ? 'หมดแล้ว' : T.nice(exp, false)) : '') + '</small></span></button>';
+    };
+    return '<div class="card"><div class="body compact"><div class="two"><input class="in" id="c-new" placeholder="🔎 ค้นหา / ชื่อเมมเบอร์ใหม่" value="' + esc(memberQ) + '" autocomplete="off"><button class="btn y" data-r="addclient" style="flex:none">+ เพิ่ม</button></div></div></div>' +
+      '<div class="card fill"><h3><span>👥 เมมเบอร์ ' + (q ? list.length + '/' : '') + REF.list.length + ' คน</span><button class="btn sm" data-r="tab" data-v="today">← เช็กอิน</button></h3>' +
+      '<div class="mgrid">' + UI.list('clients', list.map(tile), q ? 'ไม่พบชื่อนี้ · กด + เพิ่ม เพื่อเพิ่มเป็นเมมเบอร์ใหม่' : 'ยังไม่มีเมมเบอร์') + '</div></div>';
   }
   function clientSheet(i) {
     const c = REF.list[i]; if (!c) return;
@@ -626,7 +638,7 @@
     const scope = tab === 'tmr' ? 'tmr' : 'today', v = b.dataset.v;
     switch (b.dataset.r) {
       case 'tab': tab = v; api.show('report'); break;
-      case 'cedit': clientSheet(Number(v)); break;
+      case 'cedit': { const c = REF.list[Number(v)]; if (c) personSheet('today', c.name, 0); break; }
       case 'peek': { const box = sheet('<h3>ฟอร์ม Fluke</h3><textarea class="in out" readonly rows="16">' + esc(buildFluke()) + '</textarea><div class="btns"><button class="btn" id="pk-x">ปิด</button></div>'); box.querySelector('#pk-x').onclick = closeSheet; break; }
       case 'person': personSheet(scope, v); break;
       case 'newperson': newNameSheet(scope); break;
@@ -674,7 +686,7 @@
         if (r === 'yes') { S = fresh(); save(); api.refresh(); }
         break;
       }
-      case 'addclient': { const n = $('#c-new').value.trim(); if (!n) return; if (client(n)) return api.say('reporter', 'มี ' + esc(n) + ' อยู่แล้วครับ'); REF.list.push({ name: n, pkgs: [{ name: '', left: null, expires: '' }] }); await saveRef(); api.refresh(); clientSheet(REF.list.length - 1); api.say('reporter', 'ใส่รหัส แพ็กเกจ ชั่วโมง และวันหมดอายุของ ' + esc(n) + ' แล้วกดบันทึกนะครับ'); break; }
+      case 'addclient': { const n = $('#c-new').value.trim(); if (!n) return api.say('reporter', 'พิมพ์ชื่อเมมเบอร์ใหม่ในช่องก่อนนะครับ'); memberQ = ''; if (client(n)) return api.say('reporter', 'มี ' + esc(n) + ' อยู่แล้วครับ'); REF.list.push({ name: n, pkgs: [{ name: '', left: null, expires: '' }] }); await saveRef(); api.refresh(); clientSheet(REF.list.length - 1); api.say('reporter', 'ใส่รหัส แพ็กเกจ ชั่วโมง และวันหมดอายุของ ' + esc(n) + ' แล้วกดบันทึกนะครับ'); break; }
       case 'addpkg': { readClients(); REF.list[Number(v)].pkgs = REF.list[Number(v)].pkgs || []; REF.list[Number(v)].pkgs.push({ name: '', left: null, expires: '' }); api.refresh(); break; }
       case 'delpkg': { readClients(); const [i, j] = v.split(':').map(Number); REF.list[i].pkgs.splice(j, 1); api.refresh(); break; }
       case 'delclient': {
@@ -694,6 +706,7 @@
   }
   function onInput(ev) {
     const t = ev.target;
+    if (t.id === 'c-new') { memberQ = t.value; const pos = t.selectionStart; UI.pg.clients = 0; api.refresh(); const n = document.getElementById('c-new'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } return; }
     if (t.id === 'r-date') { date = t.value || T.iso(new Date()); load(); api.refresh(); autoPrefill(); return; }
   }
   // a draft prepared by the background task (drafts/<date>) wins over a fresh calendar read
