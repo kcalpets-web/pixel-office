@@ -258,5 +258,14 @@
     init, loadReports, putDay, totals, targets, bg, income, classTotal, view, readMonthForm, readPayForm, planImport, applyImport, parseDoc,
     shiftMonth(d) { const [y, m] = viewMonth.split('-').map(Number); const x = new Date(y, m - 1 + d, 1); viewMonth = x.getFullYear() + '-' + T.pad(x.getMonth() + 1); },
     report: date => REPORTS[date],
+    // member history from sent reports: last trained date and sessions this month (excluding `skip` date)
+    history(name, skip) {
+      const m = T.iso(new Date()).slice(0, 7); let last = '', month = 0;
+      Object.keys(REPORTS).sort().forEach(d => {
+        if (d === skip) return;
+        if ((REPORTS[d].pt || []).some(p => p.name === name && p.kind !== 'RA')) { last = d; if (d.slice(0, 7) === m) month++; }
+      });
+      return { last, month };
+    },
   };
 })(window);

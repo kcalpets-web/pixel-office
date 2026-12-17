@@ -197,3 +197,17 @@ details.fold > summary, .fold-btn { cursor: pointer; font-size: 13px; font-weigh
 .fold-btn { background: none; border: 0; width: 100%; text-align: left; margin-top: 4px; }
 details.fold > summary::after { content: ' ▾'; } details.fold[open] > summary::after { content: ' ▴'; }
 @media (prefers-reduced-motion: reduce) { .dgrid { animation: none; } }
+
+/* member card */
+.mcard { background: #fff; border: 3px solid var(--ink); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+.mhead { display: flex; align-items: center; gap: 8px; }
+.mhead > div:nth-child(2) { flex: 1; min-width: 0; } .mhead b { display: block; font-size: 16px; } .mhead small { color: #8a7d70; }
+.mav { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 4px; background: #e7dcf7; display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+.mstat { text-align: center; background: var(--paper); border: 2px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.mstat small { display: block; font-size: 10px; color: #8a7d70; } .mstat b { font-size: 13px; }
+.mpks { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr)); gap: 5px; margin-top: 6px; }
+.mpk { border: 2px solid #3fb0a0; border-radius: 4px; padding: 3px 6px; background: #eefaf7; }
+.mpk b { display: block; font-size: 12px; } .mpk span { font-size: 17px; font-weight: 700; } .mpk small { display: block; font-size: 11px; color: #6b5f73; }
+.mpk.warn { border-color: var(--red); background: #fdeaea; }
+.mnote { margin-top: 6px; font-size: 13px; background: #fff7dc; border-radius: 3px; padding: 3px 6px; }
+.chip.trained { background: #d9f0d4; border-color: #3f8a45; }

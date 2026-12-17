@@ -669,7 +669,7 @@
   document.querySelectorAll('#nav button, #drawer button').forEach(b => b.addEventListener('click', () => {
     const v = b.dataset.v;
     if (v === 'more') { drawer.hidden = !drawer.hidden; return; }
-    if (v === 'goal' || v === 'clients') { Report.open(v); show('report'); return say('reporter', v === 'goal' ? 'เป้าเดือนนี้ครับ 📈' : 'รายชื่อลูกค้าและชั่วโมงคงเหลือครับ 👥'); }
+    if (v === 'goal' || v === 'clients') { Report.open(v); show('report'); return say('reporter', v === 'goal' ? 'เป้าเดือนนี้ครับ 📈' : 'รายชื่อเมมเบอร์และชั่วโมงคงเหลือครับ 👥 กด + เพิ่มเมมเบอร์ได้เลย'); }
     if (v === 'report') { Report.open('today'); Report.autoPrefill(); }
     show(v);
     const hi = {
